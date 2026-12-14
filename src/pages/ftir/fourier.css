@@ -1,0 +1,230 @@
+.fourier-mixer {
+  --control-width: 224px;
+  --value-width: 90px;
+  --padding: 24px;
+}
+.fourier h2 { font-size: 1.65rem; }
+.fourier-intro { padding: 18px var(--padding); border-bottom: 1px solid var(--line); }
+.fourier-intro p, .fourier-range p {
+  color: var(--muted);
+  font-size: .9rem;
+  line-height: 1.6;
+  margin-top: 6px;
+}
+.fourier-position {
+  display: flex;
+  align-items: baseline;
+  color: var(--muted);
+  font-size: .84rem;
+}
+.fourier-position b {
+  width: 9ch;
+  text-align: right;
+  font: 1rem var(--mono);
+  color: var(--ink);
+}
+.fourier-traces {
+  background-color: #f8efdf;
+  background-image: radial-gradient(#9a78572e .85px, transparent 1px);
+  background-size: 15px 15px;
+  position: relative;
+}
+.fourier-row {
+  display: grid;
+  grid-template-columns: var(--control-width) 1fr var(--value-width);
+  color: var(--wave);
+}
+.fourier-control {
+  display: grid;
+  align-content: center;
+  background: var(--paper);
+  padding: 12px var(--padding);
+  border-right: 1px solid var(--line);
+}
+.fourier-row + .fourier-row .fourier-control { border-top: 1px solid #eae4da; }
+.fourier-control button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: .93rem;
+  font-weight: 650;
+  min-height: 28px;
+}
+.fourier-control button i {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  width: 30px;
+  height: 18px;
+  border-radius: 20px;
+  background: var(--wave);
+}
+.fourier-control button i::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: white;
+  border-radius: 50%;
+  transform: translateX(12px);
+}
+.fourier-control button[aria-checked="false"] { color: var(--muted); }
+.fourier-control button[aria-checked="false"] i { background: #a09687; }
+.fourier-control button[aria-checked="false"] i::before { transform: none; }
+.fourier-control span {
+  margin-left: auto;
+  font-size: .8rem;
+  font-weight: 450;
+  color: var(--muted);
+}
+.fourier-control .ftir-range {
+  --clay: var(--wave);
+  gap: 12px;
+  padding-top: 4px;
+}
+.fourier-control .ftir-range input { grid-column: 1; }
+.fourier-control .ftir-range span { font: .79rem var(--mono); }
+.fourier-control input:disabled { opacity: .35; cursor: default; }
+.fourier-signal { position: relative; margin-left: var(--padding); }
+.fourier-signal svg { position: absolute; width: 100%; height: 100%; top: 0; }
+.fourier-sweep {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: #66513db0;
+}
+.fourier-sweep i {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border: 1.75px solid var(--paper);
+  background: currentColor;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 1px 5px #6346294d;
+}
+.fourier-current {
+  align-self: center;
+  text-align: right;
+  font: .89rem var(--mono);
+  padding-right: var(--padding);
+}
+.fourier-total {
+  background-color: #eedcc37a;
+  border-top: 1px solid var(--line);
+  min-height: 100px;
+}
+.fourier-total h3 { font: 1.34rem/1.2 var(--serif); letter-spacing: -.025em; }
+.fourier-total .fourier-current { font-weight: 650; }
+.fourier-scrub {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  touch-action: pan-y;
+  height: 100%;
+  cursor: col-resize;
+  appearance: none;
+  background: transparent;
+}
+.fourier-scrub::-webkit-slider-thumb { appearance: none; width: 1px; height: 1px; background: none; }
+.fourier-scrub::-moz-range-thumb { width: 1px; height: 1px; background: none; border: 0; }
+.fourier-axis, .fourier-axis-title {
+  margin: 0 var(--value-width) 0 calc(var(--control-width) + var(--padding));
+  text-align: center;
+  color: var(--muted);
+}
+.fourier-axis {
+  display: flex;
+  justify-content: space-between;
+  font: .7rem var(--mono);
+  padding-top: 10px;
+}
+.fourier-axis span { width: 0; display: flex; justify-content: center; }
+.fourier-axis-title { font-size: .79rem; padding: 6px 0 12px; }
+.fourier-spectrum { margin-top: var(--gap); }
+.fourier-range {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  padding: 22px 24px;
+}
+.fourier-range p { margin-block: 14px 20px; }
+.fourier-range div { display: flex; gap: 8px; width: 100%; margin-bottom: 22px; }
+.fourier-range button {
+  flex: 1;
+  font: 550 .84rem system-ui, sans-serif;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 11px 2px;
+}
+.fourier-range button:hover { border-color: var(--clay); }
+.fourier-range button[aria-pressed="true"] { color: white; background: var(--clay); border-color: var(--clay); }
+.fourier-range a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 14px;
+  color: var(--clay);
+  font-weight: 600;
+  font-size: .9rem;
+  border-top: 1px solid var(--line);
+}
+.fourier-range a span { font-size: 1.3rem; }
+.fourier-range a:hover { text-decoration: underline; }
+@media (prefers-reduced-motion: no-preference) {
+  .fourier-control button i::before { transition: transform .2s ease; }
+  .fourier-signal polyline { animation: fourier-draw .35s ease-out; }
+  @keyframes fourier-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+}
+@media (max-width: 980px) {
+  .fourier-mixer { --control-width: 190px; --value-width: 72px; --padding: 16px; }
+}
+@media (max-width: 720px) {
+  .fourier-mixer { --control-width: 160px; --value-width: 58px; --padding: 12px; }
+  .fourier-current { font-size: .79rem; }
+  .fourier-control button { gap: 5px; font-size: .82rem; }
+  .fourier-control span { font-size: .72rem; }
+  .fourier-intro { padding: 16px; }
+  .fourier-position { width: 100%; justify-content: space-between; }
+  .fourier-total h3 { font-size: 1.16rem; }
+}
+@media (max-width: 540px) {
+  .fourier-mixer { --control-width: 0px; --value-width: 0px; --padding: 16px; }
+  .fourier-traces { background: var(--paper); }
+  .fourier-row { grid-template-columns: 1fr auto; }
+  .fourier-control {
+    display: flex;
+    align-items: center;
+    padding: 9px 12px;
+    gap: 12px;
+    border: 0;
+    background: transparent;
+  }
+  .fourier-row + .fourier-row .fourier-control { border-top: 0; }
+  .fourier-control .ftir-range { flex: 1; display: flex; gap: 0; padding: 0; }
+  .fourier-control .ftir-range span { display: none; }
+  .fourier-control button span { margin-left: 1px; }
+  .fourier-current { font-size: .77rem; }
+  .fourier-signal {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 56px;
+    margin: 0 var(--padding);
+  }
+  .fourier-signal::before {
+    content: "";
+    position: absolute;
+    inset: 0 calc(-1 * var(--padding));
+    background-color: #f8efdf;
+    background-image: radial-gradient(#9a78572e .85px, transparent 1px);
+    background-size: 12px 12px;
+  }
+  .fourier-axis, .fourier-axis-title { margin-inline: var(--padding); }
+  .fourier-total .fourier-signal { height: 76px; }
+  .fourier-total .fourier-signal::before { background-color: #f2e4d1; }
+  .fourier-total .fourier-control span { display: none; }
+  .fourier-range { padding: 18px; }
+  .fourier h2 { font-size: 1.4rem; }
+  .fourier-intro p { font-size: .84rem; }
+}

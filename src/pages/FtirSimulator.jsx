@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import Brand from "./library/Brand";
+import InstrumentHeader from "./ftir/InstrumentHeader";
 import Controls from "./ftir/Controls";
 import Optics from "./ftir/Optics";
 import Trace from "./ftir/Trace";
@@ -8,17 +7,6 @@ import {
   advance, defaults, estimateResolutionNm, initialFrame, mapPdToAlpha, prepareScan,
   samplesRequired, SENSOR_MIN_NM, SENSOR_MAX_NM, spectrumOf, VCSEL_NM,
 } from "./ftir/model";
-import "./library/library.css";
-import "./ftir/ftir.css";
-
-function Icon({ children }) {
-  return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"
-      fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      {children}
-    </svg>
-  );
-}
 
 function Channels({ label, names, visible, onChange }) {
   return (
@@ -155,31 +143,9 @@ export default function FtirSimulator() {
   return (
     <div className="library ftir">
       <div className="library-shell">
-        <header className="library-header">
-          <Brand />
-          <nav aria-label="Simulator navigation">
-            <Link to="/"><Icon><path d="M20 12H4m7-7-7 7 7 7" /></Icon>Simulation library</Link>
-            <Link to="/ftir/fourier-insight">
-              <Icon><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14" /></Icon>Fourier guide
-            </Link>
-          </nav>
-        </header>
+        <InstrumentHeader running={running} stationary={settings.frequency === 0}
+          onToggle={() => setRunning(v => !v)} onReset={() => setReset(n => n + 1)} />
         <main>
-          <div className="ftir-heading ftir-row">
-            <h1>FTIR <em>Interferometer</em></h1>
-            <div className="ftir-actions">
-              <span className="ftir-status" data-live={running && settings.frequency > 0}>
-                {!running ? "Paused" : settings.frequency ? "Scanning" : "Stationary"}
-              </span>
-              <button type="button" className="ftir-play" onClick={() => setRunning(v => !v)}>
-                {running ? <><Icon><path d="M8 5v14M16 5v14" strokeWidth="3" /></Icon>Pause</>
-                  : <><Icon><path d="m6 4 13 8-13 8z" fill="currentColor" /></Icon>Run</>}
-              </button>
-              <button type="button" title="Restart scan with current settings" onClick={() => setReset(n => n + 1)}>
-                <Icon><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" /></Icon>Reset
-              </button>
-            </div>
-          </div>
           <Instrument settings={settings} setSettings={setSettings} running={running} reset={reset}>
             <Controls settings={settings} setSettings={setSettings} />
           </Instrument>

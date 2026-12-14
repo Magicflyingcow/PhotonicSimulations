@@ -270,13 +270,13 @@ export function prepareScan(amplitude, samples, sources) {
   return { opd, dx: step * 1e-4, ir, si };
 }
 
-export function spectrumOf(signal, dx, apodize, zeroFillFactor) {
+export function spectrumOf(signal, dx, apodize, zeroFillFactor, minNm = SENSOR_MIN_NM, maxNm = SENSOR_MAX_NM) {
   const { vAxis, mag } = interferogramToSpectrum(signal, dx, { apodize, zeroFillFactor });
   const wavelengths = [];
   const intensity = [];
   for (let i = vAxis.length - 1; i > 0; i--) {
     const nm = wavenumberToNm(vAxis[i]);
-    if (nm >= SENSOR_MIN_NM && nm <= SENSOR_MAX_NM) {
+    if (nm >= minNm && nm <= maxNm) {
       wavelengths.push(nm);
       intensity.push(mag[i]);
     }

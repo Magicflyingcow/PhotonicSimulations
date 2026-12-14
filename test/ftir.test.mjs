@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { components, superpose, visibleSpectrum } from "../src/pages/ftir/fourier.js";
 import {
   advance, defaults, estimateResolutionNm, initialFrame, prepareScan, samplesRequired, spectrumOf,
 } from "../src/pages/ftir/model.js";
@@ -52,4 +53,36 @@ test("recommended sampling resolves the shortest wavelength at maximum mirror tr
   assert.equal(samplesRequired(200), 1536);
   const full = prepareScan(200, samplesRequired(200), defaults.sources);
   assert.ok(full.dx * 1e4 <= .55);
+});
+
+test("the Fourier guide adds the selected waves at each path difference", () => {
+  const { opd, waves, sum } = superpose(6, [1, 0, .5]);
+  const center = (opd.length - 1) / 2;
+  assert.equal(opd[center], 0);
+  assert.equal(sum[center], 1.5);
+  assert.ok(waves[1].every(v => v === 0));
+  assert.ok(sum.every((v, i) => v === waves[0][i] + waves[2][i]));
+});
+
+test("each isolated signal produces a peak at its own visible wavelength", () => {
+  for (const [i, component] of components.entries()) {
+    const amplitudes = components.map((_, j) => i === j ? .8 : 0);
+    const { sum, step } = superpose(6, amplitudes);
+    const { wavelengths, intensity } = visibleSpectrum(sum, step);
+    const max = Math.max(...intensity);
+    assert.ok(Math.abs(wavelengths[intensity.indexOf(max)] - component.nm) < 2);
+    assert.ok(Math.abs(max - .8) < .01);
+  }
+});
+
+test("a longer scan narrows peaks and disabling every wave clears the spectrum", () => {
+  const width = extent => {
+    const { sum, step } = superpose(extent, [0, 1, 0]);
+    const { wavelengths, intensity } = visibleSpectrum(sum, step);
+    const halfHeight = wavelengths.filter((_, i) => intensity[i] >= .5);
+    return halfHeight.at(-1) - halfHeight[0];
+  };
+  assert.ok(width(10) < width(2));
+  const { sum, step } = superpose(6, [0, 0, 0]);
+  assert.ok(visibleSpectrum(sum, step).intensity.every(v => v === 0));
 });
