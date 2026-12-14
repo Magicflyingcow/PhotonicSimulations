@@ -1,7 +1,9 @@
+import React from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import SimulationFrame from "@/components/SimulationFrame";
-import React, { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
+import Brand from "./library/Brand";
+import "./library/library.css";
+import "./medical.css";
 
 const tabs = [
   {
@@ -25,52 +27,35 @@ const tabs = [
 ];
 
 export default function PetCoincidence() {
-  const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("pet");
-
-  const activeConfig = useMemo(() => tabs.find((tab) => tab.id === activeTab) ?? tabs[0], [activeTab]);
-  const simulationPath = `${import.meta.env.BASE_URL}${activeConfig.page}`;
+  const [params] = useSearchParams();
+  const active = tabs.find(tab => tab.id === params.get("mode")) ?? tabs[0];
 
   return (
-    <div className="sim-app-bg flex min-h-screen flex-col">
-      <div className="sim-page-wrap space-y-3 py-4">
-        <Button
-          type="button"
-          onClick={() => navigate("/")}
-          variant="outline"
-          size="sm"
-          className="w-fit rounded-full border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-        >
-          ← Back to library
-        </Button>
-
-        <div className="sim-surface flex max-w-full w-fit flex-wrap items-center gap-1 rounded-2xl p-1">
-          {tabs.map((tab) => {
-            const isActive = tab.id === activeTab;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                  isActive
-                    ? "bg-sky-700 text-white shadow-sm"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                }`}
-              >
+    <div className="library medical">
+      <div className="library-shell">
+        <header className="library-header">
+          <Brand />
+          <nav aria-label="Medical imaging">
+            <Link to="/">
+              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <path d="M9 4L3 10l6 6M3 10h14" />
+              </svg>
+              <span><span className="medical-long">Simulation </span>library</span>
+            </Link>
+            {tabs.map(tab => (
+              <Link key={tab.id} to={`?mode=${tab.id}`} aria-current={active === tab ? "page" : undefined}>
                 {tab.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="flex-1">
-        <SimulationFrame
-          key={activeTab}
-          title={activeConfig.title}
-          src={simulationPath}
-        />
+              </Link>
+            ))}
+          </nav>
+        </header>
+        <main>
+          <SimulationFrame
+            key={active.id}
+            title={active.title}
+            src={`${import.meta.env.BASE_URL}${active.page}`}
+          />
+        </main>
       </div>
     </div>
   );
