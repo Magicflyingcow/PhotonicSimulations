@@ -1,721 +1,98 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { motion, useMotionValue, useSpring } from "framer-motion";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
+import React, { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import InstrumentHeader, { Icon } from "./ftir/InstrumentHeader";
+import Controls from "./pmt/Controls";
+import Scope from "./pmt/Scope";
+import Tube from "./pmt/Tube";
+import { advance, createDetector, defaults, firstSweep } from "./pmt/model";
+import "./pmt/pmt.css";
 
-// ================= SHARED UI HELPERS =================
-function SmoothNumber({ value, format = (v) => String(v), stiffness = 200, damping = 30 }) {
-  const mv = useMotionValue(value);
-  const spring = useSpring(mv, { stiffness, damping });
-  const [display, setDisplay] = useState(value);
+// Keep each rendered frame consistent while the detector continues sampling.
+function snapshot({ time, tick, history, triggers, tracks, total }) {
+  return { time, tick, history: history.slice(), triggers: triggers.slice(), tracks: tracks.slice(), total };
+}
+
+function useDetector(settings, running, speed) {
+  const [initial] = useState(firstSweep);
+  const detector = useRef(initial);
+  const [frame, setFrame] = useState(() => snapshot(initial));
+  const parameters = useRef(settings);
+  useEffect(() => { parameters.current = settings; }, [settings]);
 
   useEffect(() => {
-    const unsub = spring.on("change", (v) => setDisplay(v));
-    return () => {
-      if (typeof unsub === "function") unsub();
-    };
-  }, [spring]);
-
-  useEffect(() => {
-    mv.set(value);
-  }, [mv, value]);
-
-  return <>{format(display)}</>;
-}
-
-function compact(n) {
-  const abs = Math.abs(n);
-  if (abs >= 1e9) return (n / 1e9).toFixed(n < 1e10 ? 1 : 0) + "B";
-  if (abs >= 1e6) return (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + "M";
-  if (abs >= 1e3) return (n / 1e3).toFixed(n < 1e4 ? 1 : 0) + "k";
-  return Math.round(n).toString();
-}
-
-// ================= SIMULATION HELPERS =================
-function sampleExponential(rate) {
-  if (!(rate > 0)) return Infinity;
-  const u = Math.random();
-  const v = u <= 0 ? Number.MIN_VALUE : u;
-  return -Math.log(1 - v) / rate;
-}
-
-function samplePoisson(lambda) {
-  if (!(lambda > 0)) return 0;
-  const L = Math.exp(-lambda);
-  let k = 0;
-  let p = 1;
-  do {
-    k += 1;
-    p *= Math.random();
-  } while (p > L);
-  return k - 1;
-}
-
-function advanceAnalogState(state, toTime, tauRise, tauFall) {
-  if (!state) return;
-  if (toTime <= state.lastTime) {
-    state.lastTime = Math.max(state.lastTime, toTime);
-    return;
-  }
-  const dt = toTime - state.lastTime;
-  const decayRise = Math.exp(-dt / tauRise);
-  const decayFall = Math.exp(-dt / tauFall);
-  state.rise *= decayRise;
-  state.fall *= decayFall;
-  state.lastTime = toTime;
-}
-
-function stepTowards(current, target, dt, tau = 0.15) {
-  const a = 1 - Math.exp(-Math.max(0, dt) / tau);
-  return current + (target - current) * a;
-}
-
-function pulseShape(t, t0, amplitude, tauRise, tauFall) {
-  if (!(Number.isFinite(t) && Number.isFinite(t0) && Number.isFinite(amplitude))) return 0;
-  if (!(tauRise > 0 && tauFall > 0)) return 0;
-  if (t < t0) return 0;
-  const dt = t - t0;
-  const rise = Math.exp(-dt / tauRise);
-  const fall = Math.exp(-dt / tauFall);
-  const value = amplitude * (fall - rise);
-  return Number.isFinite(value) ? value : 0;
-}
-
-function computeVoltage(t, pulses, tauRise, tauFall, noise = 0) {
-  let v = 0;
-  if (Array.isArray(pulses)) {
-    for (const pulse of pulses) {
-      if (!pulse) continue;
-      const { t0, A } = pulse;
-      v += pulseShape(t, Number(t0), Number(A), tauRise, tauFall);
+    if (!running) return;
+    let id;
+    let last = performance.now();
+    function update(now) {
+      const dt = Math.min(.1, (now - last) / 1000);
+      if (dt > 0) {
+        last = now;
+        advance(detector.current, dt * speed, parameters.current);
+        setFrame(snapshot(detector.current));
+      }
+      id = requestAnimationFrame(update);
     }
+    id = requestAnimationFrame(update);
+    return () => cancelAnimationFrame(id);
+  }, [running, speed]);
+
+  function reset() {
+    detector.current = createDetector();
+    setFrame(snapshot(detector.current));
   }
-  if (noise > 0) {
-    v += (Math.random() - 0.5) * 2 * noise;
-  }
-  return v;
+  return [frame, reset];
 }
 
-// ================= TIMING HELPERS =================
-const PHOTON_TRAVEL_TIME_S = 0.35;
-const ELECTRON_TRANSIT_TIME_S = 0.22;
-const MAX_PHOTON_FLUX = 500_000;
-const MAX_PHOTON_FLUX_EXP = Math.log10(MAX_PHOTON_FLUX);
-
-function drawOscilloscope(canvas, samples, timeWindow, thresholdVoltage) {
-  if (!canvas) return;
-  const dpr = window.devicePixelRatio || 1;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const W = canvas.width / dpr;
-  const H = canvas.height / dpr;
-
-  ctx.save();
-  ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, W, H);
-
-  const tNow = samples.length ? samples[samples.length - 1].t : 0;
-  let minV = 0;
-  let maxV = 1;
-  for (const s of samples) {
-    minV = Math.min(minV, s.v);
-    maxV = Math.max(maxV, s.v);
-  }
-  maxV = Math.max(maxV, thresholdVoltage * 1.2);
-  const pad = 0.05 * (maxV - minV || 1);
-  minV -= pad;
-  maxV += pad;
-  const xForT = (t) => ((t - (tNow - timeWindow)) / timeWindow) * W;
-  const yForV = (v) => H - ((v - minV) / (maxV - minV)) * H;
-
-  ctx.strokeStyle = "rgba(148,163,184,0.25)";
-  ctx.lineWidth = 1;
-  for (let i = 0; i <= 10; i++) {
-    const x = (i / 10) * W;
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, H);
-    ctx.stroke();
-  }
-  for (let i = 0; i <= 6; i++) {
-    const y = (i / 6) * H;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(W, y);
-    ctx.stroke();
-  }
-
-  ctx.strokeStyle = "#22d3ee";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let i = 0; i < samples.length; i++) {
-    const s = samples[i];
-    const x = xForT(s.t);
-    const y = yForV(s.v);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.stroke();
-
-  ctx.strokeStyle = "#fb7185";
-  ctx.setLineDash([6, 6]);
-  ctx.beginPath();
-  ctx.moveTo(0, yForV(thresholdVoltage));
-  ctx.lineTo(W, yForV(thresholdVoltage));
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  ctx.fillStyle = "#cbd5e1";
-  ctx.font = "12px ui-sans-serif, system-ui";
-  ctx.fillText(`${thresholdVoltage.toFixed(2)} V`, 8, yForV(thresholdVoltage) - 6);
-  ctx.restore();
-}
-
-function drawTTLOscope(canvas, samples, timeWindow) {
-  if (!canvas) return;
-  const dpr = window.devicePixelRatio || 1;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const W = canvas.width / dpr;
-  const H = canvas.height / dpr;
-
-  ctx.save();
-  ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, W, H);
-
-  const tNow = samples.length ? samples[samples.length - 1].t : 0;
-  const xForT = (t) => ((t - (tNow - timeWindow)) / timeWindow) * W;
-  const yForTTL = (v) => H - (v / 3.3) * H;
-
-  ctx.strokeStyle = "rgba(148,163,184,0.25)";
-  ctx.lineWidth = 1;
-  for (let i = 0; i <= 10; i++) {
-    const x = (i / 10) * W;
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, H);
-    ctx.stroke();
-  }
-
-  ctx.strokeStyle = "#10b981";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let i = 0; i < samples.length; i++) {
-    const s = samples[i];
-    const x = xForT(s.t);
-    const y = yForTTL(s.ttl);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.stroke();
-
-  ctx.fillStyle = "#cbd5e1";
-  ctx.font = "12px ui-sans-serif, system-ui";
-  ctx.fillText("TTL (0 / 3.3V)", 8, 14);
-  ctx.restore();
-}
-
-function Control({ label, value, min, max, step, onValueChange }) {
-  const handleValueChange = useCallback(
-    (next) => {
-      onValueChange?.(next);
-    },
-    [onValueChange],
-  );
-
+function Acquisition({ settings, speed, running, onToggle, children }) {
+  const [frame, reset] = useDetector(settings, running, speed);
   return (
-    <div className="space-y-2">
-      <Label className="text-slate-700">{label}</Label>
-      <Slider value={value} min={min} max={max} step={step} onValueChange={handleValueChange} />
-    </div>
+    <>
+      <InstrumentHeader title={<>PMT <em>Oscilloscope</em></>} activity="Running" running={running}
+        onToggle={onToggle} onReset={reset} resetLabel="Clear signal history"
+        related={<Link to="/pmt-photon-counting">
+          <Icon><path d="M2 17h4V6h4v11h4V6h4v11h4" /></Icon>Photon counting
+        </Link>} />
+      <main>
+        <div className="ftir-workspace">
+          <Scope state={frame} settings={settings} />
+          {children}
+        </div>
+        <Tube time={frame.time} tracks={frame.tracks} />
+        <details className="ftir-notes">
+          <summary>How to read the oscilloscope</summary>
+          <p>Both traces scroll from right to left. Pause and drag over them to inspect the voltage and TTL state at the same instant.</p>
+          <p>The dashed line marks the trigger threshold. Each upward crossing outside the dead time starts a 3.3 V TTL pulse. The count rate covers the last simulated second. Peak voltage covers the visible window.</p>
+          <p>Photon flux uses a logarithmic scale. Quantum efficiency sets the chance of releasing an electron. A dark count starts inside the tube without a photon.</p>
+          <p>Transit times are stretched for visibility. At high rates, the animation shows a sample of events. The traces include every detected pulse. Reset clears the history and keeps your settings.</p>
+        </details>
+      </main>
+    </>
   );
 }
 
-// ================= MAIN COMPONENT =================
 export default function PmtSimulator() {
-  const [fluxExp, setFluxExp] = useState(Math.log10(5));
-  const flux = Math.min(Math.pow(10, fluxExp), MAX_PHOTON_FLUX);
-  const [qe, setQe] = useState(0.25);
-  const [darkRate, setDarkRate] = useState(0);
-  const [darkNoise, setDarkNoise] = useState(0.02);
-  const [gain, setGain] = useState(0.5);
-  const [tauRise, setTauRise] = useState(0.01);
-  const [tauFall, setTauFall] = useState(0.06);
-  const [timeWindow, setTimeWindow] = useState(3);
-  const [thresholdVoltage, setThresholdVoltage] = useState(0.2);
-  const [ttlWidthMs, setTtlWidthMs] = useState(50);
-  const [deadTimeMs, setDeadTimeMs] = useState(100);
-  const [running, setRunning] = useState(true);
+  const [running, setRunning] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [speed, setSpeed] = useState(1);
+  const [settings, setSettings] = useState(defaults);
 
-  const oscCanvasRef = useRef(null);
-  const ttlCanvasRef = useRef(null);
-
-  const lastTsRef = useRef(null);
-  const tRef = useRef(0);
-  const sampleRate = 240;
-  const sampleInterval = 1 / sampleRate;
-  const nextSampleTimeRef = useRef(0);
-  const samplesRef = useRef([]);
-  const arrivalEventsRef = useRef([]);
-  const analogStateRef = useRef({ rise: 0, fall: 0, lastTime: 0 });
-  const nextPhotonTimeRef = useRef(null);
-  const nextDarkTimeRef = useRef(null);
-  const ttlActiveUntilRef = useRef(0);
-  const nextTriggerReadyRef = useRef(0);
-  const prevAboveRef = useRef(false);
-  const eventsRef = useRef([]);
-  const [ttlRate, setTtlRate] = useState(0);
-  const lastStatsUpdateRef = useRef(0);
-  const paramsRef = useRef({
-    flux,
-    qe,
-    darkRate,
-    darkNoise,
-    gain,
-    tauRise,
-    tauFall,
-    timeWindow,
-    thresholdVoltage,
-    ttlWidthMs,
-    deadTimeMs,
-  });
-  const runningRef = useRef(running);
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (tauFall <= tauRise) {
-      setTauFall(Math.min(0.1, tauRise + 0.001));
-    }
-  }, [tauFall, tauRise]);
-
-  useEffect(() => {
-    paramsRef.current = {
-      flux: Math.min(Math.pow(10, fluxExp), MAX_PHOTON_FLUX),
-      qe,
-      darkRate,
-      darkNoise,
-      gain,
-      tauRise,
-      tauFall,
-      timeWindow,
-      thresholdVoltage,
-      ttlWidthMs,
-      deadTimeMs,
-    };
-  }, [fluxExp, qe, darkRate, darkNoise, gain, tauRise, tauFall, timeWindow, thresholdVoltage, ttlWidthMs, deadTimeMs]);
-
-  useEffect(() => {
-    runningRef.current = running;
-  }, [running]);
-
-  useEffect(() => {
-    runSelfTests();
-  }, []);
-
-  useEffect(() => {
-    let raf;
-    function loop(ts) {
-      if (!runningRef.current) {
-        lastTsRef.current = ts;
-        raf = requestAnimationFrame(loop);
-        return;
+  function change(key, value) {
+    setSettings(previous => {
+      const next = { ...previous, [key]: value };
+      if (next.fall <= next.rise) {
+        if (key === "fall") next.rise = next.fall - .001;
+        else next.fall = next.rise + .001;
       }
-      if (lastTsRef.current == null) lastTsRef.current = ts;
-      const dt = Math.min(0.05, (ts - lastTsRef.current) / 1000);
-      lastTsRef.current = ts;
-
-      const p = paramsRef.current;
-      tRef.current += dt;
-
-      const electronTransitTime = ELECTRON_TRANSIT_TIME_S;
-      const photonTravel = PHOTON_TRAVEL_TIME_S;
-
-      const amplitudeForEvent = (isDark) => {
-        const variation = 0.85 + Math.random() * 0.3;
-        const base = p.gain * variation;
-        return isDark ? base * 0.9 : base;
-      };
-
-      const registerArrival = (event) => {
-        const queue = arrivalEventsRef.current;
-        if (!queue.length || queue[queue.length - 1].t <= event.t) {
-          queue.push(event);
-          return;
-        }
-        const idx = queue.findIndex((e) => e.t > event.t);
-        if (idx === -1) queue.push(event);
-        else queue.splice(idx, 0, event);
-      };
-
-      const spawnElectron = (eventTime, amplitude, isDark) => {
-        if (!Number.isFinite(eventTime)) return;
-        registerArrival({ t: eventTime + electronTransitTime, amplitude, isDark });
-      };
-
-      const spawnPhotonEvent = (emissionTime) => {
-        const arrivalTime = emissionTime + photonTravel;
-        if (Math.random() < p.qe) {
-          const amplitude = amplitudeForEvent(false);
-          spawnElectron(arrivalTime, amplitude, false);
-        }
-      };
-
-      const spawnDarkElectron = (eventTime) => {
-        const amplitude = amplitudeForEvent(true);
-        spawnElectron(eventTime, amplitude, true);
-      };
-
-      if (!(p.flux > 0)) {
-        nextPhotonTimeRef.current = Infinity;
-      } else if (nextPhotonTimeRef.current == null || !isFinite(nextPhotonTimeRef.current)) {
-        nextPhotonTimeRef.current = tRef.current + sampleExponential(p.flux);
-      }
-
-      if (!(p.darkRate > 0)) {
-        nextDarkTimeRef.current = Infinity;
-      } else if (nextDarkTimeRef.current == null || !isFinite(nextDarkTimeRef.current)) {
-        nextDarkTimeRef.current = tRef.current + sampleExponential(p.darkRate);
-      }
-
-      while (nextPhotonTimeRef.current <= tRef.current) {
-        spawnPhotonEvent(nextPhotonTimeRef.current);
-        nextPhotonTimeRef.current += sampleExponential(p.flux);
-      }
-
-      while (nextDarkTimeRef.current <= tRef.current) {
-        spawnDarkElectron(nextDarkTimeRef.current);
-        nextDarkTimeRef.current += sampleExponential(p.darkRate);
-      }
-
-
-      while (nextSampleTimeRef.current <= tRef.current) {
-        const tSample = nextSampleTimeRef.current;
-        const state = analogStateRef.current;
-        const queue = arrivalEventsRef.current;
-
-        while (queue.length && queue[0].t <= tSample) {
-          const event = queue.shift();
-          const eventTime = Math.max(event.t, state.lastTime);
-          advanceAnalogState(state, eventTime, p.tauRise, p.tauFall);
-          state.rise += event.amplitude;
-          state.fall += event.amplitude;
-        }
-
-        advanceAnalogState(state, tSample, p.tauRise, p.tauFall);
-        const vSignal = state.fall - state.rise;
-        const v_V = vSignal + (Math.random() - 0.5) * 2 * p.darkNoise;
-
-        const above = v_V >= p.thresholdVoltage;
-        const ttlWidth = p.ttlWidthMs / 1000;
-        const deadTime = p.deadTimeMs / 1000;
-        if (above && !prevAboveRef.current && tSample >= nextTriggerReadyRef.current) {
-          ttlActiveUntilRef.current = Math.max(ttlActiveUntilRef.current, tSample + ttlWidth);
-          nextTriggerReadyRef.current = tSample + deadTime;
-          eventsRef.current.push(tSample);
-        }
-        const ttl = tSample < ttlActiveUntilRef.current ? 3.3 : 0;
-        samplesRef.current.push({ t: tSample, v: v_V, ttl });
-        prevAboveRef.current = above;
-        nextSampleTimeRef.current += sampleInterval;
-      }
-
-      if (tRef.current - lastStatsUpdateRef.current > 0.25) {
-        const now = tRef.current;
-        const cutoff5 = now - 5;
-        eventsRef.current = eventsRef.current.filter((t) => t >= cutoff5);
-        const count1 = eventsRef.current.filter((t) => t >= now - 1).length;
-        setTtlRate(count1);
-        lastStatsUpdateRef.current = now;
-      }
-
-      const tMin = tRef.current - p.timeWindow;
-      while (samplesRef.current.length && samplesRef.current[0].t < tMin) {
-        samplesRef.current.shift();
-      }
-      drawOscilloscope(oscCanvasRef.current, samplesRef.current, p.timeWindow, p.thresholdVoltage);
-      drawTTLOscope(ttlCanvasRef.current, samplesRef.current, p.timeWindow);
-
-      raf = requestAnimationFrame(loop);
-    }
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-
-  useEffect(() => {
-    function fitCanvas(canvas) {
-      if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.round(rect.width * dpr);
-      canvas.height = Math.round(rect.height * dpr);
-    }
-    const resize = () => {
-      fitCanvas(oscCanvasRef.current);
-      fitCanvas(ttlCanvasRef.current);
-    };
-    resize();
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, []);
-
-  const reset = () => {
-    samplesRef.current = [];
-    arrivalEventsRef.current = [];
-    analogStateRef.current = { rise: 0, fall: 0, lastTime: 0 };
-    nextPhotonTimeRef.current = null;
-    nextDarkTimeRef.current = null;
-    tRef.current = 0;
-    nextSampleTimeRef.current = 0;
-    lastTsRef.current = null;
-    ttlActiveUntilRef.current = 0;
-    nextTriggerReadyRef.current = 0;
-    prevAboveRef.current = false;
-    eventsRef.current = [];
-  };
-
-  const Controls = () => (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-      <Control
-        label={
-          <>
-            Photon flux (log): <SmoothNumber value={flux} format={(v) => `${Math.round(v)} /s`} />
-          </>
-        }
-        value={[fluxExp]}
-        min={0}
-        max={MAX_PHOTON_FLUX_EXP}
-        step={0.001}
-        onValueChange={([value]) => setFluxExp(Math.min(value, MAX_PHOTON_FLUX_EXP))}
-      />
-      <Control
-        label={
-          <>
-            Quantum efficiency (QE): <SmoothNumber value={qe} format={(v) => `${(v * 100).toFixed(0)} %`} />
-          </>
-        }
-        value={[qe]}
-        min={0}
-        max={1}
-        step={0.01}
-        onValueChange={([value]) => setQe(value)}
-      />
-      <Control
-        label={
-          <>
-            Dark count: <SmoothNumber value={darkRate} format={(v) => `${Math.round(v)} cps`} />
-          </>
-        }
-        value={[darkRate]}
-        min={0}
-        max={500}
-        step={1}
-        onValueChange={([value]) => setDarkRate(value)}
-      />
-      <Control
-        label={
-          <>
-            Dark noise: <SmoothNumber value={darkNoise} format={(v) => `${Number(v).toFixed(3)} V`} />
-          </>
-        }
-        value={[darkNoise]}
-        min={0}
-        max={0.1}
-        step={0.001}
-        onValueChange={([value]) => setDarkNoise(value)}
-      />
-      <Control
-        label={
-          <>
-            Gain (visual scale): <SmoothNumber value={gain} format={(v) => `${Number(v).toFixed(2)} V/pe`} />
-          </>
-        }
-        value={[gain]}
-        min={0.05}
-        max={2}
-        step={0.01}
-        onValueChange={([value]) => setGain(value)}
-      />
-      <Control
-        label={
-          <>
-            Rise time: <SmoothNumber value={tauRise} format={(v) => `${(v * 1000).toFixed(0)} ms`} />
-          </>
-        }
-        value={[tauRise]}
-        min={0.001}
-        max={0.1}
-        step={0.001}
-        onValueChange={([value]) => setTauRise(value)}
-      />
-      <Control
-        label={
-          <>
-            Fall time: <SmoothNumber value={tauFall} format={(v) => `${(v * 1000).toFixed(0)} ms`} />
-          </>
-        }
-        value={[tauFall]}
-        min={0.001}
-        max={0.1}
-        step={0.001}
-        onValueChange={([value]) => setTauFall(value)}
-      />
-      <Control
-        label={
-          <>
-            Timebase: <SmoothNumber value={timeWindow} format={(v) => `${Number(v).toFixed(1)} s window`} />
-          </>
-        }
-        value={[timeWindow]}
-        min={1}
-        max={8}
-        step={0.1}
-        onValueChange={([value]) => setTimeWindow(value)}
-      />
-      <Control
-        label={
-          <>
-            Threshold voltage: <SmoothNumber value={thresholdVoltage} format={(v) => `${Number(v).toFixed(2)} V`} />
-          </>
-        }
-        value={[thresholdVoltage]}
-        min={0}
-        max={2}
-        step={0.01}
-        onValueChange={([value]) => setThresholdVoltage(value)}
-      />
-      <Control
-        label={
-          <>
-            TTL pulse width: <SmoothNumber value={ttlWidthMs} format={(v) => `${Math.round(v)} ms`} />
-          </>
-        }
-        value={[ttlWidthMs]}
-        min={1}
-        max={500}
-        step={1}
-        onValueChange={([value]) => setTtlWidthMs(Math.round(value))}
-      />
-      <Control
-        label={
-          <>
-            Dead time: <SmoothNumber value={deadTimeMs} format={(v) => `${Math.round(v)} ms`} />
-          </>
-        }
-        value={[deadTimeMs]}
-        min={0}
-        max={1000}
-        step={1}
-        onValueChange={([value]) => setDeadTimeMs(Math.round(value))}
-      />
-      <div className="flex flex-wrap items-center gap-3">
-        <Switch checked={running} onCheckedChange={setRunning} id="pmt-running" />
-        <Label htmlFor="pmt-running" className="text-slate-600">
-          {running ? "Running" : "Paused"}
-        </Label>
-        <Button variant="outline" size="sm" onClick={reset}>
-          Reset
-        </Button>
-      </div>
-    </div>
-  );
+      return next;
+    });
+  }
 
   return (
-    <div className="sim-app-bg min-h-screen w-full">
-      <div className="sim-page-wrap mx-auto flex max-w-6xl flex-col gap-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <motion.h1
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-3xl font-semibold tracking-tight"
-          >
-            PMT Simulator — Photon Counting Dynamics
-          </motion.h1>
-          <Button variant="outline" size="sm" className="self-start whitespace-nowrap border-slate-300 bg-white text-slate-700 hover:bg-slate-50" onClick={() => navigate("/")}>
-            ← Back to simulations
-          </Button>
-        </div>
-
-        <p className="max-w-3xl text-sm text-slate-700">
-          Voltage pulses feed a comparator. On a rising threshold crossing (and not during dead time) the photon counter emits a
-          fixed-width TTL pulse. Photoelectron arrival and dark counts are simulated with fixed transit delays and shown on the
-          oscilloscopes.
-        </p>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-            <div className="text-xs text-slate-500">TTL count rate</div>
-            <div className="text-lg font-semibold">{ttlRate.toFixed(0)} cps</div>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-            <div className="text-xs text-slate-500">Photon flux</div>
-            <div className="text-lg font-semibold">{compact(flux)} /s</div>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-            <div className="text-xs text-slate-500">Quantum efficiency</div>
-            <div className="text-lg font-semibold">{(qe * 100).toFixed(0)}%</div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-          <Card className="h-[520px]">
-            <CardContent className="grid h-full grid-rows-[1fr_0.7fr] gap-3 pt-3">
-              <div className="h-[220px] rounded-md border border-slate-200 bg-slate-50">
-                <canvas ref={oscCanvasRef} className="h-full w-full" />
-              </div>
-              <div className="h-[100px] rounded-md border border-slate-200 bg-slate-50">
-                <canvas ref={ttlCanvasRef} className="h-full w-full" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-3">
-              <Controls />
-            </CardContent>
-          </Card>
-        </div>
+    <div className="library ftir pmt">
+      <div className="library-shell">
+        <Acquisition settings={settings} running={running} speed={speed} onToggle={() => setRunning(v => !v)}>
+          <Controls settings={settings} change={change} speed={speed} setSpeed={setSpeed} />
+        </Acquisition>
       </div>
     </div>
   );
-}
-
-// ================= SELF-TESTS (lightweight) =================
-function runSelfTests() {
-  const lambda = 5;
-  const N = 2000;
-  let sum = 0;
-  for (let i = 0; i < N; i++) sum += samplePoisson(lambda);
-  console.assert(Math.abs(sum / N - lambda) < 0.5, "Poisson mean off");
-
-  const A = 1;
-  const tr = 0.01;
-  const tf = 0.06;
-  const t0 = 1;
-  console.assert(pulseShape(0.5, t0, A, tr, tf) === 0, "Pulse before t0 should be 0");
-  console.assert(pulseShape(1.01, t0, A, tr, tf) > 0, "Pulse after t0 should be >0");
-
-  const pulses = [
-    { t0: 1, A: 0.5 },
-    { t0: 1.01, A: 0.5 },
-  ];
-  const t = 1.02;
-  const vBridge = computeVoltage(t, pulses, tr, tf, 0);
-  console.assert(Number.isFinite(vBridge) && vBridge < 10 && vBridge > 0, "Bridge voltage unreasonable");
-  const vnow = computeVoltage(1.02, pulses, tr, tf, 0);
-  console.assert(vnow > 0, "Voltage should be >0 near pulse");
-
-  console.assert(samplePoisson(0) === 0, "Poisson(0) should be 0");
-
-  const b0 = 0;
-  const target = 1;
-  const dtb = 0.15;
-  const b1 = stepTowards(b0, target, dtb, 0.15);
-  console.assert(b1 > b0 && b1 < 1 && b1 > 0.5 && b1 < 0.9, "Blend step not in expected range");
-
-  const vlate = computeVoltage(10, [{ t0: 1, A: 1 }], tr, tf, 0);
-  console.assert(Math.abs(vlate) < 1e-6, "Late-time voltage should be ~0");
 }
