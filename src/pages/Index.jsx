@@ -11,7 +11,7 @@ const simulations = [
   { title: "Medical Imaging", topic: "Imaging", path: "/medical-imaging", keywords: "PET SPECT X-ray CT coincidence" },
   { title: "LCOS-SLM Playground", topic: "Optics", path: "/lcos-slm", keywords: "phase mask spatial light modulator diffraction" },
   { title: "Photon Counting SNR", topic: "Detection", path: "/pmt-photon-counting", keywords: "PMT module chemiluminescence signal noise" },
-  { title: "Reflectance Lab", topic: "Imaging", path: "/reflectance-lab", keywords: "laser scanning detectors surface retina SLO" },
+  { title: "Detector Comparison", topic: "Detection", path: "/detector-comparison", keywords: "reflectance lab laser scanning imaging detectors surface retina SLO chemiluminescence immunoassay CLIA PMT APD SPAD SiPM" },
   { title: "Profile Sensor", topic: "Imaging", path: "/profile-sensor", keywords: "speckle projection" },
   { title: "Photon Counting Linearity", topic: "Detection", path: "/photon-counting-linearity", keywords: "PMT pulse pair resolution count rate" },
   { title: "Common Equations", topic: "Tools", path: "/common-equations", keywords: "converter QE quantum efficiency sensitivity" },
