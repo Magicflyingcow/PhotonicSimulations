@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import Brand from "./library/Brand";
 import Prism from "./library/Prism";
 import Figure from "./library/Figure";
 import "./library/library.css";
@@ -35,13 +36,7 @@ function Icon({ children, size = 18 }) {
 function Header({ live }) {
   return (
     <header className="library-header">
-      <Link to="/" className="library-brand">
-        <svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" aria-hidden="true">
-          <circle cx="18" cy="18" r="17" strokeWidth="1.4" />
-          {[-4, 0, 4].map(y => <path key={y} d="M5 18C11 18 11 5 18 18S25 18 31 18" transform={`translate(0 ${y})`} strokeWidth="1.6" />)}
-        </svg>
-        Photonic Simulations
-      </Link>
+      <Brand />
       <nav aria-label="Library sections">
         <Link to="/" aria-current={!live ? "page" : undefined}>Simulations</Link>
         <Link to="/?live" aria-current={live ? "page" : undefined}>
