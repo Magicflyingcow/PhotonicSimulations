@@ -1,18 +1,6 @@
 import React, { useState } from "react";
 import { ABSORPTION_MEDIA, SENSOR_MAX_NM, SENSOR_MIN_NM } from "./model";
-
-function Range({ label, value, onChange, min, max, step = 1, digits = 0, unit = "", scale = 1 }) {
-  const display = (value * scale).toFixed(digits) + unit;
-  return (
-    <label className="ftir-range">
-      <span>{label}</span>
-      <span className="ftir-value">{display}</span>
-      <input type="range" aria-label={label} aria-valuetext={display} min={min} max={max} step={step}
-        value={value} onChange={event => onChange(event.target.valueAsNumber)}
-        style={{ "--progress": `${100 * (value - min) / (max - min)}%` }} />
-    </label>
-  );
-}
+import Range from "../../components/InstrumentRange";
 
 function Sources({ sources, change }) {
   const [active, setActive] = useState("Halogen");
