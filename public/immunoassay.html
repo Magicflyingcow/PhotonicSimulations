@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Detector comparison · Chemiluminescence immunoassay</title>
+  <link rel="stylesheet" href="./detectors.css">
+  <link rel="stylesheet" href="./immunoassay.css">
+</head>
+<body>
+<main>
+  <section class="workspace" aria-label="Chemiluminescence immunoassay">
+    <section class="panel monitor">
+      <div class="scene">
+        <div class="monitorhead">
+          <span class="plate">Fig. 06 / 430 nm flash</span>
+          <div class="seg">
+            <button id="pulse" aria-pressed="true">Flash</button>
+            <button id="sweep" aria-pressed="false">SNR curves</button>
+          </div>
+        </div>
+        <div id="flash">
+          <div class="instrument">
+            <svg class="optics" viewBox="0 0 285 110" role="img" aria-label="Light from an assay well reaching the sensor through a lens">
+              <defs>
+                <linearGradient id="glass">
+                  <stop stop-color="#9aaac7"/><stop offset=".23" stop-color="#fffdf8"/>
+                  <stop offset=".78" stop-color="#e8f1ff"/><stop offset="1" stop-color="#a2a7c1"/>
+                </linearGradient>
+                <radialGradient id="light">
+                  <stop stop-color="#fff"/><stop offset=".38" stop-color="#ace2ff"/>
+                  <stop offset="1" stop-color="#527cc1"/>
+                </radialGradient>
+              </defs>
+              <g stroke="#494268" stroke-width="1.6">
+                <path fill="url(#glass)" d="M20 13h62v62a31 31 0 0 1-62 0Z"/>
+                <path fill="url(#light)" d="M24 47h54v27a27 27 0 0 1-54 0Z"/>
+                <ellipse cx="51" cy="47" rx="27" ry="5" fill="#ccecff"/>
+                <rect x="15" y="8" width="72" height="8" rx="4" fill="url(#glass)"/>
+                <path d="M29 22v50" stroke="white" stroke-width="3"/>
+                <path d="M52 72 147 26 226 69 147 96ZM52 72 226 69" stroke="#5274a5" stroke-width="1.2" fill="#679adc1a"/>
+                <ellipse cx="147" cy="61" rx="10" ry="44" fill="url(#glass)"/>
+                <rect x="226" y="28" width="40" height="72" rx="6" fill="#938eac"/>
+                <rect x="222" y="40" width="10" height="51" rx="3" fill="#f9eadc"/>
+                <path d="M240 42h17m-17 8h17m-17 8h17m-17 8h17m-17 8h17m-17 8h17"/>
+                <path d="M266 55h15m-15 19h15" stroke-width="4"/>
+              </g>
+              <g id="photons" fill="#fff" stroke="#2e5cba" stroke-width="1.8"></g>
+            </svg>
+            <div><h2>Chemiluminescence immunoassay</h2><span id="active"></span></div>
+          </div>
+          <div class="legend">
+            <span>Net counts / 20 ms</span><span><i class="sample"></i>Sample − blank</span><span><i class="expected"></i>Expected</span>
+          </div>
+        </div>
+        <div id="curveHead" hidden>
+          <h2>Signal-to-noise ratio</h2>
+          <p>Expected SNR across flash intensities. Both axes use a logarithmic scale.</p>
+        </div>
+        <canvas id="chart" role="img" aria-label="Net count trace and integration window"></canvas>
+        <div id="gateInfo" class="monitorfoot">
+          <span id="gate"></span>
+          <span>Time after trigger (s)</span>
+        </div>
+        <div id="curveInfo" class="monitorfoot" hidden><b id="currentCurve"></b><span>Signal photons in 2 s</span></div>
+      </div>
+      <div class="stats" aria-live="polite">
+        <div>Net counts<strong id="observed"></strong></div>
+        <div>Expected net<strong id="expected"></strong></div>
+        <div>Expected SNR<strong id="snr"></strong></div>
+      </div>
+    </section>
+    <form class="panel controls" id="settings">
+      <div class="sectionhead">
+        <h2>Assay settings</h2>
+        <button class="iconbtn" type="reset" aria-label="Restore assay defaults" title="Restore assay defaults">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/></svg>
+        </button>
+      </div>
+      <label for="spot">Light collection</label>
+      <div class="selectwrap">
+        <select id="spot">
+          <option value="2">Shared 2 mm spot</option>
+          <option value="1">Shared 1 mm spot</option>
+          <option value=".1">Shared 100 µm spot</option>
+          <option value="0">Equal photons on each sensor</option>
+        </select>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+      </div>
+      <div class="control">
+        <div class="labelrow"><label for="signal">Signal photons in 2 s</label><output for="signal"></output></div>
+        <input type="range" id="signal" min="0" max="5" value="3.699" step=".001">
+      </div>
+      <div class="control">
+        <div class="labelrow"><label for="blank">Blank photons in 2 s</label><output for="blank"></output></div>
+        <input type="range" id="blank" min="0" max="4" value="2" step=".01">
+      </div>
+      <div class="control">
+        <div class="labelrow"><label for="background">Steady background</label><output for="background"></output></div>
+        <input type="range" id="background" min="0" max="4" value="1.7" step=".01">
+      </div>
+      <div class="control">
+        <div class="labelrow"><label for="first">Read delay</label><output for="first"></output></div>
+        <input type="range" id="first" min="0" max="95" value="0" step="1">
+      </div>
+      <div class="control">
+        <div class="labelrow"><label for="duration">Integration time</label><output for="duration"></output></div>
+        <input type="range" id="duration" min="1" max="100" value="50" step="1">
+      </div>
+      <button class="run" type="submit">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 13 8-13 8z" fill="currentColor"/></svg>
+        Repeat reading
+      </button>
+    </form>
+  </section>
+  <div class="subhead">
+    <h2>Detector performance</h2>
+    <span class="status" id="best"></span>
+  </div>
+  <div class="panel results">
+    <table aria-label="Expected counts and signal-to-noise ratios in the selected time window">
+      <thead><tr><th>Detector</th><th>Capture</th><th>Efficiency</th><th>Signal</th><th>Optical blank</th><th>Dark</th><th>Expected SNR</th></tr></thead>
+      <tbody id="results"></tbody>
+    </table>
+  </div>
+  <p>Choose a detector to see its reading. Counts are expectations over one window. Repeat reading draws fresh sample and blank counts.</p>
+  <details class="panel operating-map">
+    <summary>How the assay is modelled</summary>
+    <p>In this example a bound acridinium label emits a short blue flash. The signal is the extra light above a matched blank. Residual label light follows the same flash shape in both wells. Steady stray light and detector dark counts accumulate with time. A late or long read can miss signal or add noise.</p>
+    <p>The two-second input is the total number of photons at the detector plane. The model uses a 430 nm approximation and a flash proportional to (1 − exp(−t/0.10)) exp(−t/0.55), with t in seconds. The peak is near 0.19 s. Shading marks the read window. The flash is integrated in 20 ms bins with no renormalization when the window changes.</p>
+    <p>For a centred uniform spot, capture is the fraction of light landing on the active area. The equal-photon option assumes ideal coupling to every sensor, which may be impractical for an extended source. Both optical backgrounds use the same capture and efficiency as the signal.</p>
+    <p>Expected SNR = S / √(S + 2B + 2D). S is the detected excess signal, B includes residual label and steady background, and D is dark counts. One independent blank of equal duration is subtracted. The trace samples Poisson counts using a normal approximation above 64 expected events per bin. Negative net readings are possible.</p>
+    <p>This comparison estimates weak-light counting performance. It excludes saturation, afterpulses, SiPM crosstalk, readout losses and variation between wells. The SiPM result assumes ideal primary event counting. Analogue scanner channels need different readout and noise models. These estimates cannot establish clinical detection limits.</p>
+  </details>
+  <details class="panel operating-map">
+    <summary>Detector specifications and sources</summary>
+    <p>Efficiencies are estimates at 430 nm. Close scores can change with spectrum, optics and the individual device.</p>
+    <ul>
+      <li><a href="https://www.hamamatsu.com/resources/pdf/etd/H10682_TPMO1075E.pdf">H10682 counting heads</a> · 8 mm diameter, 50 dark counts/s. The model interpolates count sensitivity between 400 and 500 nm and multiplies by the photon energy in pJ.</li>
+      <li><a href="https://www.hamamatsu.com/content/dam/hamamatsu-photonics/sites/documents/99_SALES_LIBRARY/ssd/c16531_series_kacc1312e.pdf">C16531 SPAD modules</a> · 50 and 100 µm diameters, approximately 32% efficiency from the spectral curve. Typical dark rates of 20 and 150 counts/s with the chip at −20 °C.</li>
+      <li><a href="https://hep.hamamatsu.com/content/dam/hamamatsu-photonics/sites/documents/99_SALES_LIBRARY/ssd/s13360_series_kapd1052e.pdf">S13360 SiPM</a> · 3 × 3 mm, 500,000 dark counts/s. A 39% estimate near the 40% peak at 450 nm assumes 3 V overvoltage at 25 °C.</li>
+      <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC13029182/">Acridinium flash kinetics</a> and <a href="https://www.jstage.jst.go.jp/article/jos/70/11/70_ess21186/_pdf">emission wavelength</a>. The illustrative time constants match the reported peak interval.</li>
+      <li><a href="https://www.hamamatsu.com/content/dam/hamamatsu-photonics/sites/documents/99_SALES_LIBRARY/etd/PMT_handbook_v4E.pdf#page=166">Hamamatsu PMT Handbook, chapter 6</a> · photon counting with background subtraction.</li>
+    </ul>
+  </details>
+</main>
+<script type="module" src="./immunoassay.js"></script>
+</body>
+</html>

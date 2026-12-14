@@ -174,7 +174,7 @@ const plates = {
   "/medical-imaging": ["#d7e1ea", Scanner],
   "/lcos-slm": ["#f3d9cc", Diffraction],
   "/pmt-photon-counting": ["#e2ddec", Counts],
-  "/reflectance-lab": ["#d3e3df", Reflectance],
+  "/detector-comparison": ["#d3e3df", Reflectance],
   "/profile-sensor": ["#f2e6c8", Speckle],
   "/photon-counting-linearity": ["#d8e3e9", Linearity],
   "/common-equations": ["#eae0d1", Equations],
