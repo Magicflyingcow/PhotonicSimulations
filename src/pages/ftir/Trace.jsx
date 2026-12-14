@@ -5,7 +5,7 @@ const format = value => Number(value.toPrecision(3)).toString();
 
 // Map physical coordinates rather than sample indices. FFT bins are uniformly
 // spaced in wavenumber, so their wavelength spacing varies across the chart.
-export default function Trace({ x, domain, axis, unit, series, cursor, reverse, ceiling }) {
+export default function Trace({ x, domain, axis, unit, series, cursor, reverse, ceiling, gradient, xTicks = ticks }) {
   const id = useId();
   const [inspect, setInspect] = useState(null);
   const [min, max] = domain;
@@ -38,10 +38,10 @@ export default function Trace({ x, domain, axis, unit, series, cursor, reverse, 
           }
         }}>
         {ticks.map(t => (
-          <React.Fragment key={t}>
-            <span className="ftir-y-tick" style={{ bottom: `${t * 100}%` }}>{format(t * ceiling)}</span>
-            <span className="ftir-x-tick" style={{ left: `${t * 100}%` }}>{Number((min + t * span).toFixed(1))}</span>
-          </React.Fragment>
+          <span key={t} className="ftir-y-tick" style={{ bottom: `${t * 100}%` }}>{format(t * ceiling)}</span>
+        ))}
+        {xTicks.map(t => (
+          <span key={t} className="ftir-x-tick" style={{ left: `${t * 100}%` }}>{Number((min + t * span).toFixed(1))}</span>
         ))}
         <svg aria-hidden="true" viewBox="0 0 1000 200" preserveAspectRatio="none">
           <defs>
@@ -49,20 +49,30 @@ export default function Trace({ x, domain, axis, unit, series, cursor, reverse, 
               <stop stopColor="#147875" stopOpacity=".28" />
               <stop offset="1" stopColor="#147875" stopOpacity=".025" />
             </linearGradient>
+            {gradient && (
+              <linearGradient id={id + "-colors"} gradientUnits="userSpaceOnUse" x1="0" x2="1000">
+                {gradient.map(({ nm, color }) => (
+                  <stop key={nm} offset={(nm - min) / span} stopColor={color} />
+                ))}
+              </linearGradient>
+            )}
             {live && (
               <clipPath id={id}>
                 <rect x={reverse ? px(cursor) : 0} width={reverse ? 1000 - px(cursor) : px(cursor)} height="200" />
               </clipPath>
             )}
           </defs>
-          {ticks.map(t => <path key={t} d={`M0 ${200*t}h1000M${1000*t} 0v200`} stroke="#ded7cb" vectorEffect="non-scaling-stroke" strokeDasharray="3 4" />)}
+          <g stroke="#ded7cb" strokeDasharray="3 4">
+            {ticks.map(t => <path key={t} d={`M0 ${200*t}h1000`} vectorEffect="non-scaling-stroke" />)}
+            {xTicks.map(t => <path key={t} d={`M${1000*t} 0v200`} vectorEffect="non-scaling-stroke" />)}
+          </g>
           {series.map(({ name, data, color }) => {
             const points = new Array(x.length);
             for (let i = 0; i < x.length; i++) points[i] = `${px(i).toFixed(2)},${py(data[i]).toFixed(2)}`;
             const line = "M" + points.join(" ");
             return (
-              <g key={name} className={live ? undefined : "ftir-spectrum-line"} stroke={color} strokeWidth={live ? 1.65 : 2.1} strokeLinejoin="round" fill="none">
-                {!live && <path d={`${line} L${px(x.length - 1)} 200 H${px(0)}Z`} stroke="none" fill={`url(#${id}-shade)`} />}
+              <g key={name} className={live ? undefined : "ftir-spectrum-line"} stroke={gradient ? `url(#${id}-colors)` : color} strokeWidth={live ? 1.65 : 2.1} strokeLinejoin="round" fill="none">
+                {!live && <path d={`${line} L${px(x.length - 1)} 200 H${px(0)}Z`} stroke="none" fill={gradient ? `url(#${id}-colors)` : `url(#${id}-shade)`} fillOpacity={gradient ? .2 : 1} />}
                 {live && <path d={line} opacity=".38" vectorEffect="non-scaling-stroke" />}
                 <path d={line} clipPath={live ? `url(#${id})` : undefined} vectorEffect="non-scaling-stroke" />
               </g>
