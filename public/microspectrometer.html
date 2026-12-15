@@ -3,245 +3,46 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>C13016 / C12880MA Spectrometer Browser v15</title>
-<style>
-  :root{
-    --bg:#0b1020;--panel:#111832;--panel2:#151f3f;--ink:#ecf2ff;--muted:#9eb0d3;
-    --accent:#7dd3fc;--good:#4ade80;--warn:#facc15;--bad:#fb7185;--line:#2b3a68;
-    --input:#0c1329;--button:#1e3a8a;--button2:#334155;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:linear-gradient(180deg,#080d1d,#0e1630 55%,#080d1d);color:var(--ink);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
-  header{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;background:rgba(11,16,32,.92);backdrop-filter:blur(8px);z-index:2}
-  h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.2px}
-  .sub{color:var(--muted);font-size:12px;margin-top:2px}
-  .status{font-size:12px;color:var(--muted);padding:8px 10px;background:#0a1228;border:1px solid var(--line);border-radius:999px;white-space:nowrap}
-  main{display:grid;grid-template-columns:380px 1fr;align-items:start;gap:14px;padding:14px;min-height:calc(100vh - 72px)}
-  main.settings-collapsed{grid-template-columns:52px 1fr}
-  aside{display:flex;flex-direction:column;gap:12px;min-width:0}
-  .panelHeader,.sectionHeader{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(21,31,63,.65)}
-  .panelHeader{padding:10px 12px;border:1px solid var(--line);border-radius:14px}
-  .panelHeader h2,.sectionHeader h2{padding:0;border:0;background:none}
-  .sectionHeader{padding:8px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-  .collapseBtn{display:inline-flex;align-items:center;justify-content:center;min-width:30px;padding:5px 8px;background:var(--button2);border-color:#475569;font-size:16px;line-height:1}
-  .collapsibleContent{display:flex;flex-direction:column;gap:12px}
-  #settingsPanel.collapsed .panelHeader{flex-direction:column}
-  #settingsPanel.collapsed .panelHeader h2{writing-mode:vertical-rl;transform:rotate(180deg)}
-  #settingsPanel.collapsed #settingsContent,.collapsibleSection.collapsed .collapsibleBody{display:none}
-  section{background:rgba(17,24,50,.94);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.22);overflow:hidden}
-  section h2{font-size:13px;letter-spacing:.3px;margin:0;padding:12px 14px;border-bottom:1px solid var(--line);background:rgba(21,31,63,.65)}
-  .body{padding:12px 14px}
-  label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px}
-  input,select,textarea{width:100%;background:var(--input);color:var(--ink);border:1px solid #27345f;border-radius:9px;padding:8px 9px;font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;outline:none}
-  input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(125,211,252,.12)}
-  input[type="checkbox"]{width:auto;accent-color:var(--accent)}
-  textarea{min-height:78px;resize:vertical;line-height:1.35}
-  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-  .checkRow{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--ink);cursor:pointer}
-  .checkRow span{font-size:12px}
-  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-  button{background:var(--button);color:white;border:1px solid #3758b8;border-radius:10px;padding:8px 11px;font-weight:650;cursor:pointer;font-size:13px}
-  button.secondary{background:var(--button2);border-color:#475569}
-  button.good{background:#166534;border-color:#22c55e}
-  button.warn{background:#854d0e;border-color:#eab308}
-  button.bad{background:#881337;border-color:#fb7185}
-  button:disabled{opacity:.48;cursor:not-allowed}
-  .hint{font-size:12px;color:var(--muted);line-height:1.45;margin-top:8px}
-  .note{font-size:12px;line-height:1.45;padding:10px;border:1px solid #3f3556;background:#1b1530;border-radius:10px;color:#d9d4ff}
-  .mini{font-size:11px;color:var(--muted)}
-  #chartArea{position:sticky;top:86px;min-width:0}
-  .tabs{display:flex;gap:6px;margin-bottom:10px;padding:5px;border:1px solid var(--line);border-radius:12px;background:rgba(17,24,50,.94)}
-  .tabBtn{flex:1;background:transparent;border-color:transparent;color:var(--muted)}
-  .tabBtn.active{background:var(--button);border-color:#3758b8;color:white}
-  .tabPanel[hidden]{display:none}
-  #chartPanel{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto;height:calc(100vh - 154px);min-height:520px}
-  #canvasWrap{position:relative;min-height:0;padding:10px;background:radial-gradient(circle at 50% 0%,rgba(59,130,246,.16),transparent 35%),#060b18}
-  canvas{width:100%;height:100%;display:block;border-radius:10px;background:#050916;border:1px solid #1b2a52}
-  #heartRatePanel{padding-bottom:12px}
-  .heartRateHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:14px}
-  .heartRateHeader .checkRow{margin-top:0}
-  .heartRateHeader .heartRateValue{margin:4px 0;text-align:right;white-space:nowrap}
-  .heartCharts{display:grid;grid-template-rows:minmax(280px,1fr) minmax(220px,.7fr);gap:12px;padding:0 12px}
-  .heartChart{min-height:0}
-  .heartChart h3{font-size:12px;color:var(--muted);margin:0 0 6px}
-  .heartCanvasWrap{height:calc(100% - 24px);min-height:190px}
-  #readout{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-top:1px solid var(--line);background:rgba(21,31,63,.45);font-size:12px;color:var(--muted)}
-  .pill{padding:5px 8px;border:1px solid #2c3d70;border-radius:999px;background:#0a1228}
-  .pill strong{color:var(--ink)}
-  #peakAnalysis{border-top:1px solid var(--line);background:rgba(10,18,40,.55)}
-  #peakAnalysisBody{padding:8px 14px 10px}
-  .peakControls{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-bottom:7px}
-  .peakControls label{margin:0;min-width:118px}
-  .peakControls input{padding:5px 7px;margin-top:3px}
-  #peakTableWrap{max-height:112px;overflow:auto}
-  #peakTable th,#peakTable td{padding:4px 6px;white-space:nowrap}
-  #peakTable td:first-child{color:var(--ink)}
-  .emptyPeaks{text-align:center;color:var(--muted)}
-  #log{height:120px;background:#050916;color:#d7e6ff;border:1px solid #20305b;border-radius:10px;padding:9px;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:auto;white-space:pre-wrap}
-  table{width:100%;border-collapse:collapse;font-size:12px;color:var(--muted)}
-  th,td{border-bottom:1px solid #26365f;padding:6px;text-align:left;vertical-align:top}
-  th{color:#c6d5f7;font-weight:650}
-  .ok{color:var(--good)}.warnText{color:var(--warn)}.badText{color:var(--bad)}
-  .heartRateValue{font-size:34px;font-weight:750;color:#fb7185;line-height:1;margin:8px 0}
-  .heartRateMeta{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  .matchResult{position:absolute;z-index:1;top:22px;right:22px;min-width:150px;padding:9px 11px;border:1px solid #2c3d70;border-radius:10px;background:rgba(10,18,40,.9);box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}
-  .matchResult span{display:block}
-  .matchResult .mini{margin-top:3px}
-  .matchResult.ok{border-color:#166534;background:rgba(22,101,52,.18)}
-  .matchResult.badText{border-color:#881337;background:rgba(136,19,55,.16)}
-  @media(max-width:1050px){main,main.settings-collapsed{grid-template-columns:1fr}header{position:static}#chartArea{position:static}#chartPanel{height:auto;min-height:0}#canvasWrap{height:520px}.heartCharts{grid-template-rows:360px 260px}#log{height:190px}#settingsPanel.collapsed .panelHeader{flex-direction:row}#settingsPanel.collapsed .panelHeader h2{writing-mode:initial;transform:none}}
-</style>
-  <link rel="stylesheet" href="simulation-theme.css" />
+<title>Microspectrometer · C13016 / C12880MA</title>
+<link rel="stylesheet" href="./hardware.css">
 </head>
-<body class="sim-standalone" data-simulation="spectrometer">
+<body class="spectrometer">
 <header>
-  <div>
-    <h1>C13016 / C12880MA browser spectrometer</h1>
-    <div class="sub">Single-file HTML with experimental direct WebUSB acquisition.</div>
+  <h1>Micro<em>spectrometer</em></h1>
+  <div class="connection">
+    <span class="status" id="topStatus" role="status">Disconnected</span>
+    <button class="primary" id="connectUsbBtn"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v4"/></svg>Connect USB</button>
+    <button id="disconnectUsbBtn" hidden disabled>Disconnect</button>
   </div>
-  <div id="topStatus" class="status">Not connected</div>
 </header>
-
 <main>
-  <aside id="settingsPanel">
-    <div class="panelHeader">
-      <h2>Settings</h2>
-      <button id="settingsToggle" class="collapseBtn" type="button" aria-expanded="true" aria-controls="settingsContent" title="Minimise settings">−</button>
-    </div>
-    <div id="settingsContent" class="collapsibleContent">
-    <section>
-      <h2>Connection</h2>
-      <div class="body">
-        <div class="note">
-          The C13016 is a USB2/WinUSB device, not a USB serial device. This page uses an experimental reverse-engineered direct WebUSB capture path.
-        </div>
-        <div class="row">
-          <div><label>VID</label><input id="vid" value="0x0661"></div>
-          <div><label>PID</label><input id="pid" value="0x2936"></div>
-        </div>
-        <div class="btns">
-          <button id="connectUsbBtn">Connect WebUSB</button>
-          <button id="disconnectUsbBtn" class="secondary" disabled>Disconnect</button>
-        </div>
-        <div class="hint">Direct WebUSB needs Chrome or Edge and OS permission to the device.</div>
-      </div>
-    </section>
-
-    <section>
-      <h2>Acquisition</h2>
-      <div class="body">
-        <div class="row">
-          <div><label>Exposure time (µs)</label><input id="exposureUs" type="number" min="11" max="1000000" step="1" value="10000"></div>
-          <div><label>Poll rate (Hz)</label><input id="pollHz" type="number" min="0.2" max="100" step="0.1" value="50"></div>
-        </div>
-        <div class="row">
-          <div><label>Pixel count</label><input id="pixelCount" type="number" min="16" max="4096" step="1" value="288"></div>
-          <div><label>Average frames</label><input id="avgFrames" type="number" min="1" max="200" step="1" value="1"></div>
-        </div>
-        <div><label>Averaging</label><button id="resetAvgBtn" class="secondary" type="button">Reset average</button></div>
-        <div class="row">
-          <div><label>Capture mode</label><select id="captureMode"><option value="0">Specified number</option><option value="2">Trigger</option></select></div>
-          <div><label>Y scale</label><select id="yScale"><option value="linear">Linear</option><option value="log">Log</option></select></div>
-        </div>
-        <label class="checkRow"><input id="fixYScale" type="checkbox"><span>Fix Y scale at the current displayed range</span></label>
-        <div class="row">
-          <div><label>Trace colour</label><select id="traceColour"><option value="wavelength" selected>Actual wavelength colour</option><option value="solid">Solid cyan</option></select></div>
-          <div><label>Trace thickness (px)</label><input id="traceThickness" type="number" min="0.5" max="12" step="0.5" value="10"></div>
-        </div>
-        <div class="btns">
-          <button id="initBtn" class="secondary">Initialise</button>
-          <button id="readOnceBtn">Read once</button>
-          <button id="startBtn" class="good">Start</button>
-          <button id="stopBtn" class="bad" disabled>Stop</button>
-        </div>
-        <div class="btns">
-          <button id="setDarkBtn" class="secondary">Set dark</button>
-          <button id="clearDarkBtn" class="secondary">Clear dark</button>
-          <button id="setRefBtn" class="secondary">Set reference</button>
-          <button id="clearRefBtn" class="secondary">Clear reference</button>
-        </div>
-        <div class="hint">
-          Direct WebUSB is experimental. The diagnostics parse little-endian image data using the device header framing. Average frames smooths the displayed spectrum by averaging the last N raw frames without changing exposure time.
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <h2>Wavelength calibration</h2>
-      <div class="body">
-        <div class="hint">Wavelength is calculated as A0 + B1·pix + B2·pix² + B3·pix³ + B4·pix⁴ + B5·pix⁵. Use the coefficients supplied with your C12880MA if available.</div>
-        <div class="row3">
-          <div><label>A0</label><input id="coef0" value="3.177690273E+002"></div>
-          <div><label>B1</label><input id="coef1" value="2.700686029E+000"></div>
-          <div><label>B2</label><input id="coef2" value="-1.144517407E-003"></div>
-        </div>
-        <div class="row3">
-          <div><label>B3</label><input id="coef3" value="-8.530887275E-006"></div>
-          <div><label>B4</label><input id="coef4" value="1.496279381E-008"></div>
-          <div><label>B5</label><input id="coef5" value="-5.706326871E-012"></div>
-        </div>
-        <div class="btns">
-          <button id="pixelAxisBtn" class="secondary">Pixel axis</button>
-          <button id="wavelengthAxisBtn" class="secondary">Wavelength axis</button>
-          <button id="downloadCsvBtn" class="secondary">Download CSV</button>
-        </div>
-      </div>
-    </section>
-
-    </div>
-
-  </aside>
-
+  <div class="workspace">
   <div id="chartArea">
-    <nav class="tabs" aria-label="Spectrometer views">
+    <nav hidden aria-label="Spectrometer views">
       <button id="spectrumTab" class="tabBtn active" type="button" role="tab" aria-selected="true" aria-controls="chartPanel">Live spectrum</button>
       <button id="heartRateTab" class="tabBtn" type="button" role="tab" aria-selected="false" aria-controls="heartRatePanel" hidden>Heart rate monitor</button>
     </nav>
   <section id="chartPanel" class="tabPanel" role="tabpanel" aria-labelledby="spectrumTab">
-    <h2>Live spectrum</h2>
-    <div id="canvasWrap">
-      <canvas id="plot"></canvas>
-      <div id="matchResult" class="matchResult">
-        <span>Match: <strong id="matchTitle">Loading…</strong></span>
-        <span class="mini">Similarity: <strong id="matchDetail">—</strong></span>
-      </div>
-    </div>
-    <div id="readout">
-      <span class="pill">Samples: <strong id="sampleCount">0</strong></span>
-      <span class="pill">Avg: <strong id="avgStatus">1/1</strong></span>
-      <span class="pill">Peak: <strong id="peakValue">—</strong></span>
-      <span class="pill">Peak x: <strong id="peakX">—</strong></span>
-      <span class="pill">Mean: <strong id="meanValue">—</strong></span>
-      <span class="pill">Backend: <strong id="backendLabel">—</strong></span>
-    </div>
-    <div id="peakAnalysis" class="collapsibleSection">
-      <div class="sectionHeader">
-        <h2>Wavelength details</h2>
-        <button id="peakAnalysisToggle" class="collapseBtn" type="button" aria-expanded="true" aria-controls="peakAnalysisBody" title="Minimise wavelength details">−</button>
-      </div>
-      <div id="peakAnalysisBody" class="collapsibleBody">
-        <div class="peakControls">
-          <label>Maximum labels<input id="maxPeakLabels" type="number" min="0" max="12" step="1" value="4"></label>
-          <label>Minimum prominence<input id="minPeakProminence" type="number" min="0" step="any" value="1000"></label>
-          <label>Minimum separation (px)<input id="minPeakSeparation" type="number" min="1" max="288" step="1" value="5"></label>
+
+    <div class="panel">
+      <div class="plate">
+        <div class="bar">
+          <span class="caption">C13016 / C12880MA</span>
+          <button id="settingsToggle" type="button" aria-expanded="true" aria-controls="settingsPanel">Hide controls</button>
         </div>
-        <div id="peakTableWrap">
-          <table id="peakTable">
-            <thead><tr><th>Wavelength</th><th>Intensity</th><th>Prominence</th><th>FWHM</th></tr></thead>
-            <tbody><tr><td class="emptyPeaks" colspan="4">No peaks detected</td></tr></tbody>
-          </table>
+        <div class="bar chartTitle">
+          <h2 id="sourceLabel">Reference preview</h2>
+          <select id="sampleChoice" aria-label="Reference spectrum" disabled><option>Loading…</option></select>
+          <span id="matchResult" hidden>Match · <b id="matchTitle">—</b> <b id="matchDetail">—</b></span>
+        </div>
+        <div id="canvasWrap">
+          <canvas id="plot" role="img" aria-label="Spectrum by wavelength"></canvas>
         </div>
       </div>
-    </div>
-    <div id="eventLogSection" class="collapsibleSection">
-      <div class="sectionHeader">
-        <h2>Event log</h2>
-        <button id="eventLogToggle" class="collapseBtn" type="button" aria-expanded="true" aria-controls="eventLogBody" title="Minimise event log">−</button>
-      </div>
-      <div id="eventLogBody" class="body collapsibleBody">
-        <div id="log"></div>
-        <div id="usbDetails" style="margin-top:12px"></div>
+      <div class="readouts">
+        <div>Peak position<strong id="peakX">—</strong></div>
+        <div>Peak intensity<strong id="peakValue">—</strong></div>
+        <div>Mean intensity<strong id="meanValue">—</strong></div>
       </div>
     </div>
   </section>
@@ -271,8 +72,112 @@
     <div class="hint body">The monitor tracks the mean intensity in the 650–660 nm band over time, detrends that time series, and estimates its dominant pulse frequency.</div>
   </section>
   </div>
-</main>
 
+  <aside id="settingsPanel" class="panel controls">
+    <div class="switcher" role="group" aria-label="Settings">
+      <button aria-pressed="true" aria-controls="acquire">Capture</button>
+      <button aria-pressed="false" aria-controls="display">Display</button>
+      <button aria-pressed="false" aria-controls="calibrate">Calibrate</button>
+    </div>
+
+    <section id="acquire">
+        <div class="row">
+          <div><label for="exposureUs">Exposure time (µs)</label><input id="exposureUs" type="number" min="11" max="1000000" step="1" value="10000"></div>
+          <div><label for="pollHz">Poll rate (Hz)</label><input id="pollHz" type="number" min="0.2" max="100" step="0.1" value="50"></div>
+        </div>
+        <div class="row">
+          <div><label for="pixelCount">Pixel count</label><input id="pixelCount" type="number" min="16" max="4096" step="1" value="288"></div>
+          <div><label for="avgFrames">Average frames</label><input id="avgFrames" type="number" min="1" max="200" step="1" value="1"></div>
+        </div>
+
+      <div class="row">
+        <div><label for="captureMode">Capture mode</label><select id="captureMode"><option value="0">Fixed count</option><option value="2">Trigger</option></select></div>
+        <button id="resetAvgBtn">Reset average</button>
+      </div>
+      <div class="row">
+        <button id="initBtn">Initialise</button>
+        <button id="readOnceBtn">Read once</button>
+      </div>
+      <div class="row">
+        <button id="startBtn" class="primary">Start</button>
+        <button id="stopBtn" disabled>Stop</button>
+      </div>
+      <div class="summary">
+        <span>Frames <b id="sampleCount">0</b></span>
+        <span>Average <b id="avgStatus">0/1</b></span>
+      </div>
+    </section>
+    <section id="display" hidden>
+      <div class="row">
+        <div><label for="yScale">Y scale</label><select id="yScale"><option value="linear">Linear</option><option value="log">Log</option></select></div>
+        <div><label for="traceThickness">Line width (px)</label><input id="traceThickness" type="number" min="0.5" max="12" step="0.5" value="2.5"></div>
+      </div>
+      <div class="field"><label for="traceColour">Trace colour</label><select id="traceColour"><option value="wavelength">Wavelength</option><option value="solid">Solid teal</option></select></div>
+      <label class="checkRow"><input id="fixYScale" type="checkbox">Lock current Y scale</label>
+      <div class="row">
+        <button id="pixelAxisBtn">Pixels</button>
+        <button id="wavelengthAxisBtn" aria-pressed="true">Wavelength</button>
+      </div>
+    </section>
+    <section id="calibrate" hidden>
+      <p>Use the six coefficients supplied with your C12880MA. They apply to device readings.</p>
+      <div class="coefs">
+        <div><label for="coef0">A0</label><input id="coef0" value="3.177690273E+002"></div>
+        <div><label for="coef1">B1</label><input id="coef1" value="2.700686029E+000"></div>
+        <div><label for="coef2">B2</label><input id="coef2" value="-1.144517407E-003"></div>
+        <div><label for="coef3">B3</label><input id="coef3" value="-8.530887275E-006"></div>
+        <div><label for="coef4">B4</label><input id="coef4" value="1.496279381E-008"></div>
+        <div><label for="coef5">B5</label><input id="coef5" value="-5.706326871E-012"></div>
+
+      </div>
+      <div class="row"><button id="setDarkBtn">Set dark</button><button id="clearDarkBtn">Clear dark</button></div>
+      <div class="row"><button id="setRefBtn">Set reference</button><button id="clearRefBtn">Clear reference</button></div>
+    </section>
+    <details class="setup">
+      <summary>USB connection settings</summary>
+      <p>Experimental direct WebUSB. Use Chrome or Edge on HTTPS or localhost and allow access to the device.</p>
+        <div class="row">
+          <div><label for="vid">VID</label><input id="vid" value="0x0661"></div>
+          <div><label for="pid">PID</label><input id="pid" value="0x2936"></div>
+        </div>
+
+    </details>
+  </aside>
+  </div>
+  <div class="lower">
+    <div id="peakAnalysis" class="panel collapsibleSection">
+      <div class="sectionHeader">
+        <h2 id="peakHeading">Preview peaks</h2><button id="downloadCsvBtn" disabled>Export CSV</button>
+        <button id="peakAnalysisToggle" class="collapseBtn" type="button" aria-expanded="true" aria-controls="peakAnalysisBody" title="Minimise wavelength details">−</button>
+      </div>
+      <div id="peakAnalysisBody" class="collapsibleBody">
+        <div class="peakControls">
+          <label>Maximum labels<input id="maxPeakLabels" type="number" min="0" max="12" step="1" value="4"></label>
+          <label>Minimum prominence<input id="minPeakProminence" type="number" min="0" step="any" value="1000"></label>
+          <label>Minimum separation (px)<input id="minPeakSeparation" type="number" min="1" max="288" step="1" value="5"></label>
+        </div>
+        <div id="peakTableWrap">
+          <table id="peakTable">
+            <thead><tr><th><span class="longLabel">Wavelength</span><span class="shortLabel" aria-label="Wavelength">λ</span></th><th>Intensity</th><th><span class="longLabel">Prominence</span><abbr class="shortLabel" title="Prominence">Prom.</abbr></th><th>FWHM</th></tr></thead>
+            <tbody><tr><td class="emptyPeaks" colspan="4">No peaks detected</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div id="eventLogSection" class="panel collapsibleSection">
+      <div class="sectionHeader">
+        <h2>Event log</h2>
+        <button id="eventLogToggle" class="collapseBtn" type="button" aria-expanded="true" aria-controls="eventLogBody" title="Minimise event log">−</button>
+      </div>
+      <div id="eventLogBody" class="body collapsibleBody">
+        <div id="log"></div>
+        <div id="usbDetails" style="margin-top:12px"></div>
+      </div>
+    </div>
+
+  </div>
+</main>
+<script src="./hardware.js"></script>
 <script src="heart-rate-monitor.js"></script>
 <script src="log-retention.js"></script>
 <script src="spectrum-matcher.js"></script>
@@ -292,16 +197,19 @@ const heartRateCtx = heartRateCanvas.getContext('2d');
 function setupCollapsible(panelId, buttonId, label, onToggle){
   const panel = $(panelId);
   const button = $(buttonId);
+  button.setAttribute('aria-label', button.title || button.textContent);
   button.addEventListener('click', () => {
     const collapsed = panel.classList.toggle('collapsed');
     button.textContent = collapsed ? '+' : '−';
     button.setAttribute('aria-expanded', String(!collapsed));
     button.title = `${collapsed ? 'Expand' : 'Minimise'} ${label}`;
     if(onToggle) onToggle(collapsed);
+    button.setAttribute('aria-label', panelId === 'settingsPanel' ? button.textContent : button.title);
   });
 }
 
 setupCollapsible('settingsPanel', 'settingsToggle', 'settings', collapsed => {
+  $('settingsToggle').textContent = collapsed ? 'Show controls' : 'Hide controls';
   document.querySelector('main').classList.toggle('settings-collapsed', collapsed);
   requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
 });
@@ -363,6 +271,8 @@ function log(msg, cls=''){
 function setStatus(msg, kind=''){
   topStatus.textContent = msg;
   topStatus.className = 'status ' + kind;
+  fixedYRange = null;
+  syncUSB();
 }
 function parseHexInt(s){
   s = String(s).trim();
@@ -373,7 +283,7 @@ function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function pixelCount(){return Math.max(16, Math.min(4096, parseInt($('pixelCount').value || '288',10)));}
 function averageFrameCount(){return Math.max(1, Math.min(200, parseInt($('avgFrames').value || '1',10)));}
-function traceThickness(){return Math.max(0.5, Math.min(12, parseFloat($('traceThickness')?.value || '10')));}
+function traceThickness(){return Math.max(0.5, Math.min(12, parseFloat($('traceThickness')?.value || '2.5')));}
 function fixYScale(){return Boolean($('fixYScale')?.checked);}
 function resetAveraging(logMessage=false){
   averagingBuffer = [];
@@ -417,50 +327,6 @@ function wavelengthForPixel(i){
 function xForPixel(i){
   return useWavelength ? wavelengthForPixel(i) : i;
 }
-function wavelengthToCss(nm){
-  nm = Number(nm);
-  if(!isFinite(nm)) return '#7dd3fc';
-
-  // Approximate visible-spectrum RGB mapping. Outside the visible range,
-  // use subdued colours so UV/IR-adjacent regions are still distinguishable
-  // but not misleadingly bright.
-  if(nm < 380) return '#5b21b6';
-  if(nm > 700) return '#7f1d1d';
-
-  let r=0, g=0, b=0;
-  if(nm < 440){ r=-(nm-440)/(440-380); g=0; b=1; }
-  else if(nm < 490){ r=0; g=(nm-440)/(490-440); b=1; }
-  else if(nm < 510){ r=0; g=1; b=-(nm-510)/(510-490); }
-  else if(nm < 580){ r=(nm-510)/(580-510); g=1; b=0; }
-  else if(nm < 645){ r=1; g=-(nm-645)/(645-580); b=0; }
-  else { r=1; g=0; b=0; }
-
-  let factor=1;
-  if(nm < 420) factor = 0.35 + 0.65*(nm-380)/(420-380);
-  else if(nm > 645) factor = 0.35 + 0.65*(700-nm)/(700-645);
-  const gamma = 0.8;
-  const to8 = v => Math.round(255*Math.pow(Math.max(0, Math.min(1, v*factor)), gamma));
-  return `rgb(${to8(r)},${to8(g)},${to8(b)})`;
-}
-function drawWavelengthColouredLine(vals, xs, sx, sy){
-  const dpr = window.devicePixelRatio || 1;
-  ctx.save();
-  ctx.lineWidth = traceThickness()*dpr;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for(let i=1;i<vals.length;i++){
-    const x0=sx(xs[i-1]), y0=sy(vals[i-1]);
-    const x1=sx(xs[i]), y1=sy(vals[i]);
-    if(!isFinite(x0)||!isFinite(y0)||!isFinite(x1)||!isFinite(y1)) continue;
-    const nm = (wavelengthForPixel(i-1)+wavelengthForPixel(i))/2;
-    ctx.strokeStyle = wavelengthToCss(nm);
-    ctx.beginPath();
-    ctx.moveTo(x0,y0);
-    ctx.lineTo(x1,y1);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
 function processedSpectrum(raw){
   if(!raw) return [];
   const out = new Array(raw.length);
@@ -476,12 +342,9 @@ function processedSpectrum(raw){
   return out;
 }
 
-function interpolatedWavelength(pixel){
-  const lo = Math.max(0, Math.floor(pixel));
-  const hi = Math.min(pixelCount()-1, Math.ceil(pixel));
-  if(lo === hi) return wavelengthForPixel(lo);
-  const fraction = pixel-lo;
-  return wavelengthForPixel(lo) + (wavelengthForPixel(hi)-wavelengthForPixel(lo))*fraction;
+function interpolatedWavelength(pixel, wavelengths){
+  const lo = Math.floor(pixel), hi = Math.ceil(pixel);
+  return wavelengths[lo] + (wavelengths[hi]-wavelengths[lo])*(pixel-lo);
 }
 function crossingPixel(values, peakIndex, direction, level){
   let inside = peakIndex;
@@ -495,7 +358,7 @@ function crossingPixel(values, peakIndex, direction, level){
   if(insideValue === outsideValue) return outside;
   return outside + (level-outsideValue)/(insideValue-outsideValue)*(inside-outside);
 }
-function analyzePeaks(values){
+function analyzePeaks(values, wavelengths){
   const minimumProminence = Math.max(0, Number($('minPeakProminence').value) || 0);
   const minimumSeparation = Math.max(1, Math.round(Number($('minPeakSeparation').value) || 1));
   const candidates = [];
@@ -515,10 +378,10 @@ function analyzePeaks(values){
     const halfHeight = values[i] - prominence/2;
     const left = crossingPixel(values, i, -1, halfHeight);
     const right = crossingPixel(values, i, 1, halfHeight);
-    const wavelength = wavelengthForPixel(i);
+    const wavelength = wavelengths[i];
     const fwhm = left === null || right === null
       ? null
-      : Math.abs(interpolatedWavelength(right)-interpolatedWavelength(left));
+      : Math.abs(interpolatedWavelength(right, wavelengths)-interpolatedWavelength(left, wavelengths));
     candidates.push({pixel:i, wavelength, intensity:values[i], prominence, fwhm});
   }
   candidates.sort((a,b) => b.prominence-a.prominence || b.intensity-a.intensity);
@@ -541,14 +404,14 @@ function renderPeakTable(peaks){
 }
 
 function resizeCanvas(){
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = Math.max(2, window.devicePixelRatio || 1);
   const rect = canvas.getBoundingClientRect();
   canvas.width = Math.max(320, Math.round(rect.width*dpr));
   canvas.height = Math.max(240, Math.round(rect.height*dpr));
   drawSpectrum();
   resizeHeartCanvases();
 }
-window.addEventListener('resize', resizeCanvas);
+new ResizeObserver(resizeCanvas).observe(canvas);
 
 function resizeHeartCanvases(){
   const dpr = window.devicePixelRatio || 1;
@@ -622,147 +485,181 @@ function drawHeartSignal(){
   heartRateCtx.strokeStyle='#7dd3fc'; heartRateCtx.lineWidth=2*(window.devicePixelRatio||1); heartRateCtx.stroke();
 }
 
+// A bundled reference is display-only. It never enters the device buffer,
+// sample counter, calibration, averaging, matching or CSV export.
 function drawSpectrum(){
-  const w = canvas.width, h = canvas.height;
+  const preview = !currentSpectrum && !usbDevice;
+  const example = preview ? sampleSpectra[$('sampleChoice').selectedIndex] : null;
+  $('sampleChoice').hidden = !preview;
+  $('peakHeading').textContent = preview ? 'Preview peaks' : 'Peak analysis';
+  canvas.setAttribute('aria-label', useWavelength ? 'Spectrum by wavelength' : 'Spectrum by pixel');
+  $('matchResult').hidden = !currentSpectrum;
+  $('sourceLabel').textContent = preview ? 'Reference preview' : !currentSpectrum
+    ? 'Waiting for a frame' : running ? 'Live spectrum' : 'Last capture';
+  $('sampleCount').textContent = String(sampleCounter);
+  $('pixelAxisBtn').setAttribute('aria-pressed', !useWavelength);
+  $('wavelengthAxisBtn').setAttribute('aria-pressed', useWavelength);
+  for(const id of ['setDarkBtn','setRefBtn','downloadCsvBtn']) $(id).disabled = !currentSpectrum;
+  $('clearDarkBtn').disabled = !darkSpectrum;
+  $('clearRefBtn').disabled = !refSpectrum;
+
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if(!w || !h) return;
+  ctx.setTransform(canvas.width/w, 0, 0, canvas.height/h, 0, 0);
   ctx.clearRect(0,0,w,h);
-  ctx.fillStyle = '#050916';
-  ctx.fillRect(0,0,w,h);
-
-  const padL=58, padR=18, padT=24, padB=42;
-  const plotW=w-padL-padR, plotH=h-padT-padB;
-  ctx.strokeStyle = '#1b2a52'; ctx.lineWidth = 1;
-  ctx.strokeRect(padL,padT,plotW,plotH);
-
-  ctx.font = `${12*(window.devicePixelRatio||1)}px ui-monospace, Menlo, Consolas, monospace`;
-  ctx.fillStyle = '#7890be';
-  ctx.strokeStyle = '#132348';
-  for(let i=1;i<5;i++){
-    const y=padT+plotH*i/5;
-    ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(w-padR,y); ctx.stroke();
-  }
-  for(let i=1;i<8;i++){
-    const x=padL+plotW*i/8;
-    ctx.beginPath(); ctx.moveTo(x,padT); ctx.lineTo(x,h-padB); ctx.stroke();
-  }
-
-  if(!currentSpectrum || !currentSpectrum.length){
-    ctx.fillStyle = '#9eb0d3';
-    ctx.fillText('No spectrum yet', padL+14, padT+26);
+  const values = example ? example.points.map(point => point.intensity) : processedSpectrum(currentSpectrum);
+  const wavelength = example ? i => example.points[i].wavelength : wavelengthForPixel;
+  const wavelengths = values.map((_,i) => wavelength(i));
+  if(!values.length || !wavelengths.every(Number.isFinite)){
+    ctx.font = '14px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#665d53';
+    const prompt = preview ? 'Connect USB to capture a spectrum' : 'Choose Read once or Start';
+    ctx.fillText(values.length ? 'Check calibration coefficients' : prompt, w/2,h/2, w-8);
     renderPeakTable([]);
+    for(const id of ['peakX','peakValue','meanValue']) $(id).textContent = '—';
     return;
   }
-
+  const xs = useWavelength ? wavelengths : values.map((_,i) => i);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
   const yScale = $('yScale').value;
-  const values = processedSpectrum(currentSpectrum);
-  const xs = values.map((_,i)=>xForPixel(i));
-  let minX = Math.min(...xs), maxX = Math.max(...xs);
-  let displayVals = values.slice();
-  if(yScale === 'log') displayVals = displayVals.map(v => Math.log10(Math.max(1, v)));
-  let minY = Math.min(...displayVals), maxY = Math.max(...displayVals);
-  if(!isFinite(minY) || !isFinite(maxY) || minY===maxY){minY=0; maxY=1;}
-  const margin=(maxY-minY)*0.06; minY-=margin; maxY+=margin;
+  const display = v => yScale === 'log' ? Math.log10(Math.max(1,v)) : v;
+  const ys = values.map(display);
+  const lo = Math.min(...ys), hi = Math.max(...ys);
+  const span = hi - lo || Math.abs(hi) || 1;
+  let minY = lo - span * .05, maxY = hi + span * .14;
+  if(yScale === 'linear' && lo >= 0) minY = Math.max(0, minY);
   if(fixYScale()){
-    if(!fixedYRange || fixedYRange.scale !== yScale){
-      fixedYRange = {scale:yScale, min:minY, max:maxY};
-    }
+    if(!fixedYRange || fixedYRange.scale !== yScale) fixedYRange = {scale:yScale, min:minY, max:maxY};
     minY = fixedYRange.min;
     maxY = fixedYRange.max;
-  } else {
-    fixedYRange = null;
-  }
+  } else fixedYRange = null;
 
-  function sx(x){ return padL + (x-minX)/(maxX-minX || 1)*plotW; }
-  function sy(v){ return padT + plotH - (v-minY)/(maxY-minY || 1)*plotH; }
-
-  // Axis labels
-  ctx.fillStyle = '#9eb0d3';
-  ctx.textAlign = 'center';
-  ctx.fillText(useWavelength ? 'Wavelength (nm)' : 'Pixel', padL+plotW/2, h-13);
-  ctx.save(); ctx.translate(14, padT+plotH/2); ctx.rotate(-Math.PI/2); ctx.fillText(refSpectrum ? 'Relative intensity' : 'A/D counts', 0, 0); ctx.restore();
+  const left = w < 400 ? 42 : 59, right = w - 18, top = 30, bottom = h - 43;
+  const sx = x => left + (x - minX) / (maxX - minX || 1) * (right - left);
+  const sy = y => bottom - (y - minY) / (maxY - minY) * (bottom - top);
+  ctx.font = '11px ui-monospace, monospace';
+  ctx.fillStyle = '#594e41';
   ctx.textAlign = 'left';
-
-  // Ticks
-  ctx.fillStyle = '#7890be';
-  for(let i=0;i<=4;i++){
-    const y=padT+plotH*i/4;
-    const val=maxY-(maxY-minY)*i/4;
-    ctx.fillText(formatNumber(yScale==='log'?Math.pow(10,val):val), 6, y+4);
+  ctx.fillText(refSpectrum ? 'Relative intensity' : 'A/D counts', left, 15);
+  ctx.textAlign = 'right';
+  ctx.fillText(yScale === 'log' ? 'Log scale' : 'Linear scale', right, 15);
+  ctx.strokeStyle = '#826c4938';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for(let i=0; i<=4; i++){
+    const y = top + i * (bottom-top)/4;
+    const v = maxY - i * (maxY-minY)/4;
+    ctx.moveTo(left,y); ctx.lineTo(right,y);
+    const value = yScale === 'log' ? 10 ** v : v;
+    ctx.fillText(Number(value.toPrecision(3)).toString(), left-6, y+4, left-7);
   }
-  for(let i=0;i<=4;i++){
-    const x=padL+plotW*i/4;
-    const val=minX+(maxX-minX)*i/4;
-    ctx.fillText(formatNumber(val), x-14, h-padB+18);
-  }
-
-  // Raw/dark/ref faint reference lines
-  if(darkSpectrum && darkSpectrum.length===currentSpectrum.length) drawLine(darkSpectrum.map(Number), '#6b7280', .7, true, minX, maxX, minY, maxY, padL,padT,plotW,plotH, yScale);
-  if(refSpectrum && refSpectrum.length===currentSpectrum.length) drawLine(refSpectrum.map(Number), '#a3e635', .7, true, minX, maxX, minY, maxY, padL,padT,plotW,plotH, yScale);
-
-  // Spectrum line. In wavelength-colour mode, each segment is coloured
-  // from the calibrated wavelength of that part of the trace.
-  if(($('traceColour')?.value || 'wavelength') === 'wavelength') {
-    drawWavelengthColouredLine(displayVals, xs, sx, sy);
-  } else {
-    ctx.beginPath();
-    for(let i=0;i<displayVals.length;i++){
-      const x=sx(xs[i]), y=sy(displayVals[i]);
-      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
-    }
-    ctx.strokeStyle = '#7dd3fc';
-    ctx.lineWidth = traceThickness()*(window.devicePixelRatio||1);
-    ctx.stroke();
-  }
-
-  // Analyze the processed trace, then annotate the strongest accepted peaks.
-  const peaks = analyzePeaks(values);
-  renderPeakTable(peaks);
-  const maxLabels = Math.max(0, Math.min(12, Math.round(Number($('maxPeakLabels').value) || 0)));
-  const labelledPeaks = peaks.slice().sort((a,b) => b.prominence-a.prominence).slice(0,maxLabels);
-  const dpr = window.devicePixelRatio || 1;
-  ctx.save();
-  ctx.font = `${11*dpr}px ui-monospace, Menlo, Consolas, monospace`;
   ctx.textAlign = 'center';
-  for(const peak of labelledPeaks){
-    const displayValue = yScale==='log' ? Math.log10(Math.max(1, peak.intensity)) : peak.intensity;
-    const px=sx(xs[peak.pixel]), py=sy(displayValue);
-    ctx.strokeStyle = '#facc15';
-    ctx.fillStyle = '#facc15';
-    ctx.lineWidth = dpr;
-    ctx.beginPath(); ctx.arc(px,py,3*dpr,0,Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(px,py-5*dpr); ctx.lineTo(px,Math.max(padT+13*dpr,py-19*dpr)); ctx.stroke();
-    ctx.fillText(`${peak.wavelength.toFixed(1)} nm`, px, Math.max(padT+10*dpr,py-22*dpr));
+  const ticks = w < 400 ? 4 : 8;
+  for(let i=0; i<=ticks; i++){
+    const value = minX + i * (maxX-minX)/ticks;
+    const x = sx(value);
+    ctx.moveTo(x,top); ctx.lineTo(x,bottom);
+    ctx.fillText(Math.round(value), x, bottom+16);
   }
+  ctx.stroke();
+  ctx.fillText(useWavelength ? 'Wavelength (nm)' : 'Pixel', (left+right)/2, h-5);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left,top,right-left,bottom-top);
+  ctx.clip();
+
+  const colour = $('traceColour').value === 'wavelength';
+  const gradient = ctx.createLinearGradient(left,0,right,0);
+  const step = Math.max(1, Math.ceil(values.length/360));
+  for(let i=0; i<xs.length; i+=step){
+    const tone = colour ? spectrumColour(wavelengths[i]) : '#18665c';
+    gradient.addColorStop(clamp((sx(xs[i])-left)/(right-left),0,1), tone);
+  }
+  const path = new Path2D();
+  ys.forEach((value,i) => path.lineTo(sx(xs[i]),sy(value)));
+  const fill = new Path2D(path);
+  fill.lineTo(sx(xs.at(-1)),bottom);
+  fill.lineTo(sx(xs[0]),bottom);
+  ctx.clip(fill);
+  ctx.fillStyle = gradient;
+  ctx.globalAlpha = .20;
+  ctx.fillRect(left,top,right-left,bottom-top);
+  ctx.globalAlpha = .56;
+  for(let x=left; x<right; x+=3) ctx.fillRect(x,top,1.6,bottom-top);
   ctx.restore();
 
-  // Overall maximum readout and marker.
-  let peakIdx=0, peak=-Infinity, mean=0;
-  for(let i=0;i<values.length;i++){ if(values[i]>peak){peak=values[i]; peakIdx=i;} mean += values[i]; }
-  mean /= values.length;
-  const py = yScale==='log' ? Math.log10(Math.max(1, values[peakIdx])) : values[peakIdx];
-  const px = sx(xs[peakIdx]); const pyy=sy(py);
-  ctx.fillStyle = '#facc15';
-  ctx.beginPath(); ctx.arc(px,pyy,4*(window.devicePixelRatio||1),0,Math.PI*2); ctx.fill();
-
-  $('sampleCount').textContent = String(sampleCounter);
-  $('peakValue').textContent = formatNumber(peak);
-  $('peakX').textContent = formatNumber(xs[peakIdx]) + (useWavelength ? ' nm' : ' px');
-  $('meanValue').textContent = formatNumber(mean);
-  $('backendLabel').textContent = 'Experimental direct WebUSB';
-}
-function drawLine(vals, color, lw, dotted, minX,maxX,minY,maxY,padL,padT,plotW,plotH,yScale){
-  const xs = vals.map((_,i)=>xForPixel(i));
-  let disp = vals.slice();
-  if(yScale === 'log') disp = disp.map(v => Math.log10(Math.max(1, v)));
-  function sx(x){ return padL + (x-minX)/(maxX-minX || 1)*plotW; }
-  function sy(v){ return padT + plotH - (v-minY)/(maxY-minY || 1)*plotH; }
+  ctx.save();
   ctx.beginPath();
-  if(dotted) ctx.setLineDash([4,4]);
-  for(let i=0;i<disp.length;i++){
-    const x=sx(xs[i]), y=sy(disp[i]);
-    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  ctx.rect(left,top,right-left,bottom-top);
+  ctx.clip();
+  for(const overlay of [darkSpectrum,refSpectrum]){
+    if(!overlay || overlay.length !== values.length) continue;
+    ctx.beginPath();
+    overlay.forEach((v,i) => ctx.lineTo(sx(xs[i]),sy(display(v))));
+    ctx.strokeStyle = overlay === darkSpectrum ? '#605851' : '#23644e';
+    ctx.setLineDash([4,4]);
+    ctx.stroke();
   }
-  ctx.strokeStyle=color; ctx.lineWidth=lw*(window.devicePixelRatio||1); ctx.stroke(); ctx.setLineDash([]);
+  ctx.setLineDash([]);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = traceThickness();
+  ctx.strokeStyle = gradient;
+  ctx.stroke(path);
+  ctx.restore();
+
+  const peaks = analyzePeaks(values, wavelengths);
+  renderPeakTable(peaks);
+  const limit = clamp(Math.round(Number($('maxPeakLabels').value)),0,12);
+  const used = [];
+  for(const peak of peaks.sort((a,b) => b.prominence-a.prominence).slice(0,limit)){
+    const x = sx(xs[peak.pixel]), y = sy(ys[peak.pixel]);
+    if(y < top || y > bottom) continue;
+    const labelX = clamp(x,left+30,right-30);
+    const labelY = Math.max(top+11,y-16);
+    ctx.fillStyle = '#4e392d';
+    ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill();
+    if(used.some(([a,b]) => Math.abs(labelX-a)<65 && Math.abs(labelY-b)<16)) continue;
+    const label = useWavelength ? peak.wavelength.toFixed(1)+' nm' : peak.pixel+' px';
+    ctx.lineWidth=4;
+    ctx.strokeStyle='#eee6d8';
+    ctx.strokeText(label,labelX,labelY);
+    ctx.fillText(label,labelX,labelY);
+    used.push([labelX,labelY]);
+  }
+  const peak = Math.max(...values);
+  $('peakValue').textContent = formatNumber(peak);
+  $('peakX').textContent = formatNumber(xs[values.indexOf(peak)]) + (useWavelength ? ' nm' : ' px');
+  $('meanValue').textContent = formatNumber(values.reduce((sum,v) => sum+v,0)/values.length);
 }
+
+function spectrumColour(nm){
+  // Muted violet and brick distinguish the bands outside the visible range.
+  if(nm < 380) return '#78679e';
+  if(nm > 700) return '#924d43';
+  // Approximate the visible spectrum, darkening yellow and green for contrast.
+  const hue = nm < 440 ? 282 - (nm-380)*.7
+    : nm < 490 ? 240 - (nm-440)*1.2
+    : nm < 510 ? 180 - (nm-490)*3
+    : nm < 580 ? 120 - (nm-510)*60/70
+    : Math.max(0,60 - (nm-580)*60/65);
+  return `hsl(${hue} 70% ${hue > 55 && hue < 180 ? 33 : 45}%)`;
+}
+
+function syncUSB(){
+  const connected = Boolean(usbDevice?.opened);
+  $('connectUsbBtn').hidden = connected;
+  $('disconnectUsbBtn').hidden = !connected;
+  for(const id of ['initBtn','readOnceBtn','startBtn']) $(id).disabled = !connected || running;
+  $('stopBtn').disabled = !running;
+  drawSpectrum();
+}
+
+$('sampleChoice').onchange = () => {
+  drawSpectrum();
+  animateChart(canvas);
+};
+
 function formatNumber(v){
   if(!isFinite(v)) return '—';
   if(Math.abs(v)>=10000) return v.toFixed(0);
@@ -776,6 +673,7 @@ async function connectWebUSB(){
     alert('WebUSB is not available in this browser. Try Chrome or Edge.');
     return;
   }
+  $('connectUsbBtn').disabled=true;
   const vid=parseHexInt($('vid').value), pid=parseHexInt($('pid').value);
   try{
     usbDevice = await navigator.usb.requestDevice({filters:[{vendorId:vid, productId:pid}]});
@@ -783,7 +681,7 @@ async function connectWebUSB(){
     if(usbDevice.configuration === null) await usbDevice.selectConfiguration(1);
     discoverUsbEndpoints();
     if(usbInterfaceNumber !== null){
-      try{ await usbDevice.claimInterface(usbInterfaceNumber); }catch(e){ log('Claim interface failed: '+e.message); }
+      await usbDevice.claimInterface(usbInterfaceNumber);
     }
     $('disconnectUsbBtn').disabled=false;
     setStatus('WebUSB connected', 'ok');
@@ -791,14 +689,19 @@ async function connectWebUSB(){
     try{ renderUsbDetails(); }catch(e){ log('USB descriptor rendering failed: '+e.message); }
   }catch(e){
     log('WebUSB connect failed: '+e.message);
-    setStatus('WebUSB connect failed','badText');
+    if(usbDevice?.opened) await usbDevice.close().catch(() => {});
+    usbDevice=null;
+    setStatus(e.name==='NotFoundError' ? 'Disconnected' : 'Connection failed','badText');
+  }finally{
+    $('connectUsbBtn').disabled=false;
   }
 }
 async function disconnectWebUSB(){
+  if(running) await stop();
   try{ if(usbDevice) await usbDevice.close(); }catch(e){}
   usbDevice=null; usbInterfaceNumber=null; usbBulkIn=null; usbImageIn=null; usbBulkOut=null; c13016DirectReady=false; lastDirectExposureUs=null; directFrameCounter=0;
   $('disconnectUsbBtn').disabled=true;
-  setStatus('Not connected');
+  setStatus('Disconnected');
   renderUsbDetails();
 }
 function discoverUsbEndpoints(){
@@ -1182,8 +1085,9 @@ async function readOnce(){
   }catch(e){ log('Read failed: '+e.message); }
 }
 async function start(){
+  if(running || !usbDevice?.opened) return;
   running=true;
-  $('startBtn').disabled=true; $('stopBtn').disabled=false;
+  syncUSB();
   log('Started acquisition loop.');
   const loop=async()=>{
     if(!running) return;
@@ -1197,7 +1101,7 @@ async function start(){
 async function stop(){
   running=false;
   if(readLoopTimer) clearTimeout(readLoopTimer);
-  $('startBtn').disabled=false; $('stopBtn').disabled=true;
+  syncUSB();
   await c13016DirectStop();
   log('Stopped acquisition loop.');
 }
@@ -1219,11 +1123,17 @@ async function loadSampleSpectra(){
     sampleSpectra=SpectrumMatcher.parseSampleCsv(await response.text());
     if(!sampleSpectra.length) throw new Error('no named sample columns were found');
     sampleSpectraError=null;
+    $('sampleChoice').replaceChildren(...sampleSpectra.map((sample,i) => new Option(sample.name,i)));
+    $('sampleChoice').disabled = false;
+    drawSpectrum();
+    if(!usbDevice && !currentSpectrum) animateChart(canvas);
     log(`Loaded ${sampleSpectra.length} sample spectra: ${sampleSpectra.map(sample=>sample.name).join(', ')}.`);
     updateSampleMatch();
   }catch(e){
     sampleSpectra=[];
     sampleSpectraError=e.message;
+    $('sampleChoice').replaceChildren(new Option('Unavailable'));
+    drawSpectrum();
     updateSampleMatch();
     log('Sample spectra could not be loaded: '+e.message);
   }
@@ -1372,9 +1282,16 @@ for(const id of ['coef0','coef1','coef2','coef3','coef4','coef5']){
   $(id).addEventListener('change', ()=>{ if($('heartRateMode').checked) resetHeartRate('Calibration changed; collecting a new signal…'); });
 }
 
+navigator.usb?.addEventListener('disconnect', event => {
+  if(event.device !== usbDevice) return;
+  running=false;
+  clearTimeout(readLoopTimer);
+  disconnectWebUSB();
+});
 resizeCanvas();
+syncUSB();
 loadSampleSpectra();
-log('Ready. Direct WebUSB v15 adds Heart Rate monitor mode using 650–660 nm intensity over time. EEPROM/calibration writes remain disabled.');
+log('Ready for WebUSB. Connect your C13016 to capture a spectrum.');
 if(!('usb' in navigator)) log('WebUSB is not available in this browser. Try Chrome or Edge.');
 </script>
 </body>
