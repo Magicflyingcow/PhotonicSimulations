@@ -1,0 +1,274 @@
+.lin-page {
+  --lin-blue: #305572;
+  --lin-green: #185e55;
+}
+.lin-page h2 { font-size: 1.75rem; }
+.lin-page .ftir-workspace > * { min-width: 0; }
+.lin-response, .lin-paper, .lin-axes { display: flex; flex-direction: column; }
+.lin-paper {
+  flex: 1;
+  background: radial-gradient(#35577320 .7px, transparent 1px) center / 15px 15px, #d8e3e9;
+  color: var(--lin-blue);
+  padding: 19px 22px 13px;
+}
+.lin-key, .lin-key span, .lin-switch, .lin-presets, .lin-loss, .lin-limits, .lin-corrected {
+  display: flex;
+  align-items: center;
+}
+.lin-key { gap: 17px; flex-wrap: wrap; font-size: .81rem; font-weight: 600; }
+.lin-key span { gap: 7px; }
+.lin-key span::before { content: ""; display: block; width: 20px; border-top: 3px solid; }
+.lin-paper .lin-key span + span::before { border-top: 2px dashed; }
+.lin-switch {
+  border-radius: 9px;
+  padding: 3px;
+  background: #fffdf89c;
+  border: 1px solid #29465829;
+  font-size: .84rem;
+  font-weight: 600;
+}
+.lin-switch button { padding: 6px 13px; border-radius: 6px; }
+.lin-switch button:hover { color: var(--clay); }
+.lin-switch [aria-pressed=true], .lin-switch [aria-pressed=true]:hover {
+  background: var(--lin-blue);
+  color: white;
+}
+.lin-axes { flex: 1; margin: 17px 16px 0 34px; }
+.lin-axis-name { font: .75rem/1.4 var(--mono); }
+.lin-axis-name:last-child { text-align: center; margin-top: 32px; }
+.lin-plot {
+  position: relative;
+  flex: 1;
+  margin-top: 12px;
+  min-height: 244px;
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+  background-color: #ffffff24;
+  background-image: linear-gradient(to right, #30557229 1px, transparent 1px),
+    linear-gradient(to top, #30557229 1px, transparent 1px);
+  background-size: 20% 20%;
+  box-shadow: inset -1px 1px #30557233;
+}
+.lin-plot:focus-visible { outline: 2px solid var(--clay); outline-offset: 5px; }
+.lin-plot > * { position: absolute; pointer-events: none; }
+.lin-y, .lin-x { font: .74rem var(--mono); }
+.lin-y { right: calc(100% + 8px); transform: translateY(-50%); }
+.lin-x { top: calc(100% + 7px); transform: translateX(-50%); }
+.lin-curves { inset: 0; }
+.lin-curves svg { overflow: visible; }
+.lin-curves i, .lin-selected i {
+  display: block;
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  background: #f9faf3;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+}
+.lin-selected, .lin-probe {
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--clay);
+  color: var(--clay);
+}
+.lin-selected i { width: 14px; height: 14px; background: currentColor; border-color: var(--paper); left: -1px; }
+.lin-selected b, .lin-probe > div {
+  position: absolute;
+  left: 8px;
+  background: var(--clay);
+  color: white;
+  font: 600 .78rem/1.4 var(--mono);
+  border-radius: 6px;
+  padding: 5px 9px;
+  white-space: nowrap;
+}
+.lin-selected b { transform: translateY(calc(-100% - 12px)); }
+.lin-selected b[data-below=true] { translate: 0 13px; transform: none; }
+.lin-selected b[data-left=true], .lin-probe > div[data-left=true] { right: 8px; left: auto; }
+.lin-probe { border-color: var(--ink); }
+.lin-probe > div { top: 24%; font-weight: 400; background: #21394b; padding: 8px 11px; line-height: 1.7; }
+.lin-probe span { display: block; }
+.lin-response dd { color: var(--lin-blue); }
+.lin-response div:last-child dd { color: var(--clay); }
+.lin-settings { justify-content: space-between; }
+.lin-settings h2 { padding: 21px 0 17px; border-bottom: 1px solid var(--line); }
+.lin-inputs { padding: 20px 0; }
+.lin-presets { gap: 8px; margin: 7px 0 24px; }
+.lin-presets button {
+  flex: 1;
+  padding: 7px 0;
+  font-weight: 550;
+  border-radius: 7px;
+  font-size: .8rem;
+  border: 1px solid var(--line);
+}
+.lin-presets button:hover, .lin-presets [aria-pressed=true] {
+  background: #f8e8df;
+  color: var(--clay);
+  border-color: #bc745d;
+}
+.lin-limits { justify-content: space-between; margin-top: 2px; color: var(--muted); font: .74rem var(--mono); }
+.lin-loss {
+  gap: 24px;
+  border-block: 1px solid var(--line);
+  padding: 17px 0;
+}
+.lin-dial { width: 102px; display: grid; place-items: center; flex-shrink: 0; }
+.lin-dial > * { grid-area: 1/1; }
+.lin-dial svg { width: 100%; fill: none; stroke-width: 10; }
+.lin-dial strong { font: 600 .9rem var(--mono); color: var(--clay); letter-spacing: -.04em; }
+.lin-loss h3 { font: 500 1.4rem var(--serif); letter-spacing: -.03em; }
+.lin-loss p { margin-top: 5px; color: var(--muted); font-size: .88rem; }
+.lin-corrected { padding: 17px 0; justify-content: space-between; gap: 5px; }
+.lin-corrected strong { font: 600 .98rem var(--mono); color: var(--lin-green); }
+
+.lin-timing { margin-top: var(--gap); background: #dfebe1; color: var(--lin-green); padding: 20px 24px 16px; }
+.lin-timing-head { gap: 14px 20px; }
+.lin-timing .lin-switch [aria-pressed=true] { background: var(--lin-green); }
+.lin-timing .lin-key { margin-left: auto; }
+.lin-timing .lin-key span::before { width: 9px; height: 9px; border-radius: 50%; background: currentColor; border: 0; }
+.lin-timing .lin-key span:nth-child(2)::before { background: var(--clay); }
+.lin-timing .lin-key span:last-child::before {
+  width: 16px;
+  height: 12px;
+  border-radius: 2px;
+  background: #a4462e30;
+  border: 1px solid #a4462e66;
+}
+.lin-scope { display: flex; gap: 14px; margin-top: 18px; }
+.lin-labels { display: grid; grid-template-rows: 22px 1fr 42px; align-items: center; font-size: .85rem; font-weight: 600; }
+.lin-labels small { font: .72rem var(--mono); align-self: start; padding-top: 5px; }
+.lin-window { flex: 1; min-width: 0; position: relative; }
+.lin-window > span {
+  position: absolute;
+  white-space: nowrap;
+  font: .73rem var(--mono);
+  top: calc(100% + 7px);
+  transform: translateX(-50%);
+}
+.lin-window > span:first-of-type { transform: none; }
+.lin-window > span:last-of-type { transform: translateX(-100%); }
+.lin-screen {
+  height: 120px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #155e5522;
+  background-color: #fffef860;
+  background-image: linear-gradient(to right, #155e551a 1px, transparent 1px), linear-gradient(to bottom, #155e551a 1px, transparent 1px);
+  background-size: 5% 20px;
+  position: relative;
+  overflow: hidden;
+}
+.lin-trace { width: 100%; height: 100%; fill: none; }
+.lin-trace path { stroke-width: 2px; stroke: currentColor; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.lin-trace .lin-missed { stroke: var(--clay); }
+.lin-trace .lin-threshold { stroke-width: 1px; opacity: .6; }
+.lin-scan {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to left, #12564e24, transparent 12%);
+  border-right: 2px solid var(--lin-green);
+  animation: lin-sweep 5s linear infinite;
+}
+@keyframes lin-sweep { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+.lin-event {
+  position: absolute;
+  top: 34px;
+  transform: translate(-50%, -50%);
+  color: var(--lin-green);
+  border-radius: 50%;
+  animation: lin-detect 5s ease-out infinite;
+}
+.lin-event[data-counted=false] { color: var(--clay); }
+.lin-event[data-counted=false]::after {
+  position: absolute;
+  content: "×";
+  top: 57px;
+  transform: translate(-50%, -50%);
+  font: 700 14px/1 system-ui;
+}
+@keyframes lin-detect {
+  from { box-shadow: 0 0 0 6px currentColor; }
+  7%, to { box-shadow: 0 0 0 12px transparent; }
+}
+.lin-timing[data-running=false] :is(.lin-scan, .lin-event) { animation-play-state: paused; }
+.lin-caption { margin-top: 34px; font-size: .84rem; }
+.lin-caption strong { font-weight: 650; }
+@media (prefers-reduced-motion: no-preference) {
+  .lin-curves { animation: lin-draw .66s ease-out; }
+  @keyframes lin-draw { from { clip-path: inset(-8px 100% -8px -8px); } to { clip-path: inset(-8px); } }
+  .lin-page[data-running=true] .lin-selected i { animation: lin-mark 2s ease-out infinite; }
+  @keyframes lin-mark { from { box-shadow: 0 0 0 0 #a4462e73; } 70%, to { box-shadow: 0 0 0 10px #a4462e00; } }
+}
+@media (max-width: 1000px) {
+  .lin-paper { padding-inline: 15px; }
+  .lin-key { gap: 12px; font-size: .76rem; }
+  .lin-switch button { padding-inline: 10px; }
+  .lin-page h1 { font-size: 4.5vw; }
+}
+@media (max-width: 820px) {
+  .lin-page h1 { font-size: clamp(2.2rem, 6vw, 3rem); }
+  .lin-page .ftir-actions { width: 100%; }
+  .lin-page .ftir-status { margin-right: auto; }
+  .lin-inputs { padding-bottom: 12px; }
+  .lin-loss { padding-block: 12px; }
+  .lin-dial { width: 90px; }
+  .lin-timing .lin-key { margin-left: 0; }
+}
+@media (max-width: 640px) {
+  .lin-page h1 { font-size: 7.95vw; }
+  .lin-page h2 { font-size: 1.48rem; }
+  .lin-paper, .lin-timing { padding: 14px; }
+  .lin-paper .lin-key { order: 2; }
+  .lin-switch { font-size: .79rem; }
+  .lin-axes { margin: 12px 6px 0 26px; }
+  .lin-axis-name, .lin-y, .lin-x, .lin-window > span { font-size: .67rem; }
+  .lin-plot { min-height: 196px; }
+  .lin-probe > div, .lin-selected b { font-size: .68rem; padding: 5px; }
+  .lin-curves i { width: 6px; height: 6px; border-width: 1.5px; }
+  .lin-event[data-counted=false]::after { font-size: 11px; }
+  .lin-response .ftir-metrics dd span { display: block; }
+  .lin-response .ftir-metrics dd { font-size: 1rem; }
+  .lin-scope { gap: 8px; }
+  .lin-labels, .lin-caption { font-size: .77rem; }
+  .lin-timing-head { gap: 10px; }
+  .lin-chart-head { justify-content: center; }
+  .lin-switch { flex: 1; }
+  .lin-switch button { flex: 1; }
+  .lin-paper .lin-key { flex-basis: 100%; justify-content: center; }
+  .lin-timing .lin-key { width: 100%; font-size: .71rem; }
+  .lin-window > span:nth-of-type(even) { display: none; }
+  .lin-dial strong { font-size: .77rem; }
+}
+@media (max-width: 380px) {
+  .lin-page .library-header nav a { font-size: .71rem; gap: 3px; }
+  .lin-page .ftir-actions { gap: 6px; }
+  .lin-page .ftir-status { font-size: .7rem; }
+  .lin-page .ftir-actions button { padding-inline: 8px; }
+  .lin-key { gap: 8px; }
+  .lin-key span { gap: 4px; }
+  .lin-loss { gap: 14px; }
+  .lin-timing { padding: 12px; }
+  .lin-timing .lin-switch button { padding-inline: 8px; }
+  .lin-timing-head { gap: 8px; }
+  .lin-window > span { font-size: .63rem; }
+}
+
+@media (min-width: 821px) and (max-height: 850px) {
+  .lin-page .library-header { min-height: 64px; }
+  .lin-page .ftir-heading { padding-block: 16px; }
+  .lin-page h1 { font-size: min(4.5vw, 3rem); }
+  .lin-page .lin-settings h2 { padding-block: 13px; }
+  .lin-inputs, .lin-loss, .lin-corrected { padding-block: 10px; }
+  .lin-presets { margin-block: 4px 15px; }
+  .lin-dial { width: 90px; }
+  .lin-dial strong { font-size: .77rem; }
+  .lin-paper { padding-block: 12px; }
+  .lin-axes { margin-top: 6px; }
+  .lin-plot { min-height: 187px; }
+  .lin-response .ftir-metrics { padding-block: 10px; }
+  .lin-timing { margin-top: 14px; padding-block: 12px; }
+  .lin-scope { margin-top: 10px; }
+  .lin-caption { margin-top: 26px; }
+}

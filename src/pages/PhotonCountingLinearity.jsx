@@ -1,175 +1,98 @@
-import React, { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import Range from "../components/InstrumentRange";
+import InstrumentHeader, { Icon } from "./ftir/InstrumentHeader";
+import ResponsePlot from "./linearity/ResponsePlot";
+import PulseTiming from "./linearity/PulseTiming";
+import { initialRate, initialResolution, minRate, maxRate, percent, rateLabel, response } from "./linearity/model";
+import "./linearity/linearity.css";
 
-const formatRate = (value) => {
-  if (value >= 1e6) return `${(value / 1e6).toFixed(value >= 1e7 ? 1 : 2)} Mcps`;
-  if (value >= 1e3) return `${(value / 1e3).toFixed(value >= 1e5 ? 0 : 1)} kcps`;
-  return `${Math.round(value)} cps`;
-};
-
-const measuredRate = (realRate, resolutionNs) => {
-  const tau = resolutionNs * 1e-9;
-  return realRate / (1 + realRate * tau);
-};
-
-function WaveformPanel({ countRate, resolutionNs }) {
-  const windowNs = 100;
-  const plotStart = 54;
-  const plotEnd = 282;
-  const plotWidth = plotEnd - plotStart;
-  const nsToX = (ns) => plotStart + (ns / windowNs) * plotWidth;
-  const pulseWidthNs = 5;
-  const outputWidthNs = Math.max(6, Math.min(18, resolutionNs * 0.28));
-
-  const periodNs = 1e9 / countRate;
-  const firstPulseNs = 16;
-  const simulatedSpacingNs = Math.max(6, Math.min(windowNs - firstPulseNs - 10, periodNs));
-  const photonsNs = [firstPulseNs, firstPulseNs + simulatedSpacingNs];
-  const resolved = simulatedSpacingNs >= resolutionNs;
-
-  const pmtPath = photonsNs
-    .map((ns) => {
-      const x = nsToX(ns);
-      const halfWidth = Math.max(3, (pulseWidthNs / windowNs) * plotWidth);
-      return `L ${x - halfWidth * 1.6} 30 L ${x - halfWidth} 30 L ${x} 78 L ${x + halfWidth} 30 L ${x + halfWidth * 1.8} 30`;
-    })
-    .join(" ");
-
-  const discriminatorPath = photonsNs.reduce((segments, ns, index) => {
-    const start = nsToX(ns);
-    const end = resolved || index === 0
-      ? nsToX(Math.min(windowNs, ns + outputWidthNs))
-      : null;
-
-    if (index > 0 && !resolved) {
-      const mergedEnd = nsToX(Math.min(windowNs, ns + outputWidthNs));
-      return segments.replace(/L [0-9.]+ 123$/, `L ${mergedEnd} 93 L ${mergedEnd} 123`);
-    }
-
-    return `${segments} L ${start} 123 L ${start} 93 L ${end} 93 L ${end} 123`;
-  }, `M ${plotStart} 123`);
-
-  const resolutionX = nsToX(Math.min(resolutionNs, windowNs));
-
+function CountLoss({ result }) {
+  const lost = -result.deviation;
   return (
-    <svg viewBox="0 0 300 160" className="h-72 w-full rounded-xl bg-white" role="img" aria-label="PMT and discriminator pulse timing">
-      <text x="14" y="28" className="fill-slate-800 text-[13px] font-semibold">PMT</text>
-      <text x="14" y="44" className="fill-slate-800 text-[13px] font-semibold">OUTPUT</text>
-      <path d={`M ${plotStart} 30 ${pmtPath} L ${plotEnd} 30`} fill="none" stroke="#1f2937" strokeWidth="2" />
-      <line x1={plotStart} y1="51" x2={plotEnd} y2="51" stroke="#64748b" strokeWidth="1.5" strokeDasharray="6 6" />
-      <text x="260" y="47" className="fill-slate-700 text-[10px]">LLD</text>
+    <div className="lin-loss">
+      <div className="lin-dial">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="43" stroke="var(--lin-blue)" />
+          <circle cx="50" cy="50" r="43" pathLength="100" stroke="var(--clay)"
+            strokeDasharray={`${lost} 100`} transform="rotate(-90 50 50)" />
+        </svg>
+        <strong>{percent(lost)}</strong>
+      </div>
+      <div><h3>Count loss</h3><p>{rateLabel(result.missed)} missed</p></div>
+    </div>
+  );
+}
 
-      <text x="14" y="105" className="fill-slate-800 text-[13px] font-semibold">CIRCUIT</text>
-      <text x="14" y="122" className="fill-slate-800 text-[13px] font-semibold">OUTPUT</text>
-      <path
-        d={`${discriminatorPath} L ${plotEnd} 123`}
-        fill="none"
-        stroke="#1f2937"
-        strokeWidth="2"
-      />
-      <line x1={plotStart} y1="132" x2={resolutionX} y2="132" stroke="#475569" />
-      <line x1={plotStart} y1="126" x2={plotStart} y2="145" stroke="#475569" />
-      <line x1={resolutionX} y1="126" x2={resolutionX} y2="145" stroke="#475569" />
-      <text x={(plotStart + resolutionX) / 2} y="143" textAnchor="middle" className="fill-slate-800 text-[10px]">{resolutionNs.toFixed(0)} ns resolution</text>
-      <line x1={plotStart} y1="148" x2={plotEnd} y2="148" stroke="#94a3b8" />
-      <text x={plotStart} y="158" textAnchor="middle" className="fill-slate-600 text-[9px]">0 ns</text>
-      <text x={plotEnd} y="158" textAnchor="middle" className="fill-slate-600 text-[9px]">100 ns</text>
-      <text x="108" y="15" className="fill-sky-700 text-[12px] font-semibold">{resolved ? "Simulated as two counts" : "Simulated as one count"}</text>
-    </svg>
+function Settings({ rate, changeRate, resolution, setResolution, result }) {
+  return (
+    <section className="ftir-controls ftir-panel lin-settings" aria-label="Counting settings">
+      <h2>Operating point</h2>
+      <div className="lin-inputs">
+        <Range label="Input count rate" value={Math.log10(rate)} format={() => rateLabel(rate)}
+          min={Math.log10(minRate)} max={Math.log10(maxRate)} step={.01}
+          onChange={value => changeRate(10 ** value)} />
+        <div className="lin-presets" role="group" aria-label="Input rate presets">
+          {[1e6, 20e6, 80e6].map(value => (
+            <button key={value} onClick={() => changeRate(value)} aria-pressed={rate === value}>
+              {rateLabel(value)}
+            </button>
+          ))}
+        </div>
+        <Range label="Pulse-pair resolution" min={5} max={100} unit=" ns"
+          value={resolution} onChange={setResolution} />
+        <div className="lin-limits"><span>5 ns</span><span>100 ns</span></div>
+      </div>
+      <CountLoss result={result} />
+      <div className="lin-corrected"><span>Corrected rate</span><strong>{rateLabel(result.corrected)}</strong></div>
+    </section>
   );
 }
 
 export default function PhotonCountingLinearity() {
-  const navigate = useNavigate();
-  const [logRate, setLogRate] = useState(6);
-  const [resolutionNs, setResolutionNs] = useState(25);
-  const countRate = 10 ** logRate;
-  const measured = measuredRate(countRate, resolutionNs);
-  const lossPercent = ((measured - countRate) / countRate) * 100;
-  const corrected = measured / (1 - measured * resolutionNs * 1e-9);
+  const [rate, changeRate] = useState(initialRate);
+  const [resolution, setResolution] = useState(initialResolution);
+  const [log, setLog] = useState(false);
+  const [pair, setPair] = useState(false);
+  const [running, setRunning] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const result = response(rate, resolution);
 
-  const chartData = useMemo(() => Array.from({ length: 81 }, (_, index) => {
-    const log = 3 + index * (5 / 80);
-    const real = 10 ** log;
-    const measuredValue = measuredRate(real, resolutionNs);
-    const correctedValue = measuredValue / (1 - measuredValue * resolutionNs * 1e-9);
-    return {
-      rate: real,
-      measuredDeviation: ((measuredValue - real) / real) * 100,
-      correctedDeviation: ((correctedValue - real) / real) * 100,
-    };
-  }), [resolutionNs]);
+  useEffect(() => {
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    const pause = () => { if (media.matches) setRunning(false); };
+    media.addEventListener("change", pause);
+    return () => media.removeEventListener("change", pause);
+  }, []);
+
+  function reset() {
+    changeRate(initialRate);
+    setResolution(initialResolution);
+    setPair(false);
+    setLog(false);
+  }
 
   return (
-    <div className="sim-app-bg min-h-screen">
-      <main className="sim-page-wrap max-w-7xl space-y-6 py-6">
-        <Button type="button" onClick={() => navigate("/")} variant="outline" size="sm" className="rounded-full bg-white">← Back to library</Button>
-        <header className="space-y-2">
-          <p className="text-sm font-semibold uppercase tracking-[0.25em] text-sky-700">PMT photon counting</p>
-          <h1 className="text-3xl font-semibold text-slate-950">Photon Counting Linearity</h1>
-          <p className="max-w-3xl text-sm text-slate-700">Explore how finite pulse-pair resolution causes two close PMT pulses to be counted as one event, reducing measured count rate at high flux.</p>
-        </header>
-
-        <section className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
-          <Card className="p-5">
-            <CardHeader><CardTitle>Inputs and count rates</CardTitle></CardHeader>
-            <CardContent className="space-y-6">
-              <div className="space-y-3">
-                <Label>Real photon count rate: {formatRate(countRate)} ({countRate.toExponential(2)} s⁻¹)</Label>
-                <Slider value={[logRate]} min={3} max={8} step={0.01} onValueChange={([v]) => setLogRate(v)} />
-              </div>
-              <div className="space-y-3">
-                <Label>Pulse pair resolution: {resolutionNs.toFixed(0)} ns</Label>
-                <Slider value={[resolutionNs]} min={5} max={100} step={1} onValueChange={([v]) => setResolutionNs(v)} />
-              </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-xl bg-slate-100 p-3"><p className="text-xs text-slate-500">PMT input</p><p className="text-lg font-semibold">{formatRate(countRate)}</p></div>
-                <div className="rounded-xl bg-sky-100 p-3"><p className="text-xs text-slate-500">Circuit output</p><p className="text-lg font-semibold">{formatRate(measured)}</p></div>
-                <div className="rounded-xl bg-rose-100 p-3"><p className="text-xs text-slate-500">Deviation</p><p className="text-lg font-semibold">{lossPercent.toFixed(1)}%</p></div>
-              </div>
-              <p className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700">Correction model: N = M / (1 - Mτ). For the current settings the corrected count rate is {formatRate(corrected)}.</p>
-            </CardContent>
-          </Card>
-
-          <Card className="p-5">
-            <CardHeader><CardTitle>PMT output versus circuit output</CardTitle></CardHeader>
-            <CardContent><WaveformPanel countRate={countRate} resolutionNs={resolutionNs} /></CardContent>
-          </Card>
-        </section>
-
-        <Card className="p-5">
-          <CardHeader><CardTitle>Deviation from linear response</CardTitle></CardHeader>
-          <p className="sim-chart-caption mt-3">Horizontal: input count rate (s⁻¹). Vertical: deviation from linear response (%).</p>
-          <CardContent className="h-[420px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartData} margin={{ top: 10, right: 24, left: 8, bottom: 28 }}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="rate" scale="log" type="number" domain={[1e3, 1e8]} ticks={[1e3, 1e4, 1e5, 1e6, 1e7, 1e8]} tickFormatter={(v) => `10^${Math.round(Math.log10(v))}`} />
-                <YAxis domain={[-80, 5]} ticks={[-80, -60, -40, -20, 0]} tickFormatter={(v) => `${v}%`} width={48} />
-                <Tooltip formatter={(value) => `${Number(value).toFixed(2)}%`} labelFormatter={(value) => `${Number(value).toExponential(2)} s⁻¹`} />
-                <ReferenceLine x={countRate} stroke="#0f172a" strokeDasharray="5 5" />
-                <ReferenceLine y={0} stroke="#64748b" />
-                <Line type="monotone" dataKey="measuredDeviation" name="Measured" stroke="#0f172a" strokeWidth={3} dot={false} />
-                <Line type="monotone" dataKey="correctedDeviation" name="Corrected" stroke="#0284c7" strokeWidth={2} strokeDasharray="6 5" dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </main>
+    <div className="library ftir lin-page" data-running={running}>
+      <div className="library-shell">
+        <InstrumentHeader title={<>Photon counting <em>linearity</em></>}
+          related={<Link to="/pmt"><Icon><path d="M2 14h5l3-10 4 16 3-6h5" /></Icon>PMT oscilloscope</Link>}
+          running={running} activity="Pulse sweep" onToggle={() => setRunning(value => !value)}
+          onReset={reset} resetLabel="Restore input rate, resolution and views" />
+        <main>
+          <div className="ftir-workspace">
+            <ResponsePlot {...{ rate, resolution, result, log, setLog, changeRate }} />
+            <Settings {...{ rate, changeRate, resolution, setResolution, result }} />
+          </div>
+          <PulseTiming {...{ rate, resolution, pair, setPair, running }} />
+          <details className="ftir-notes">
+            <summary>How to read the simulation</summary>
+            <p>Drag across the curve to set the PMT input rate. Response compares output and input in millions of counts per second (Mcps). Deviation shows the percentage error on a logarithmic input axis.</p>
+            <p>Each counted pulse starts a dead time τ equal to the pulse-pair resolution. A pulse in that interval is missed and leaves the recovery time unchanged. LLD marks the lower discriminator threshold.</p>
+            <p>The train is a fixed example scaled to the selected rate. The pair is spaced one mean interval apart. Pulse shapes are schematic and the sweep is slowed for visibility. The short examples can differ from the average rates above.</p>
+            <p>For independent arrivals at mean rate N, the model gives M = N / (1 + Nτ), with rates in counts per second and τ in seconds. The inverse N = M / (1 − Mτ) is exact here because the simulation knows τ. Near saturation, small errors in M or τ can strongly affect the correction.</p>
+          </details>
+        </main>
+      </div>
     </div>
   );
 }
