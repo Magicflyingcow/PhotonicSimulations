@@ -1,8 +1,7 @@
 import React from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import SimulationFrame from "@/components/SimulationFrame";
-import Brand from "./library/Brand";
-import "./library/library.css";
+import SiteHeader from "./library/SiteHeader";
 import "./comparison.css";
 
 export default function DetectorComparison() {
@@ -13,13 +12,9 @@ export default function DetectorComparison() {
   return (
     <div className="library comparison-page">
       <div className="library-shell">
-        <header className="library-header">
-          <Brand />
-          <nav aria-label="Simulator navigation">
-            <Link to="/">← Simulation library</Link>
-            <Link to="/pmt-photon-counting">Photon Counting SNR</Link>
-          </nav>
-        </header>
+        <SiteHeader>
+          <Link to="/pmt-photon-counting">Photon Counting SNR</Link>
+        </SiteHeader>
         <main>
           <div className="comparison-title">
             <h1>Detector <em>comparison</em></h1>

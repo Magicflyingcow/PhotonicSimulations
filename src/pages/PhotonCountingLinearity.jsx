@@ -14,7 +14,7 @@ function CountLoss({ result }) {
       <div className="lin-dial">
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <circle cx="50" cy="50" r="43" stroke="var(--lin-blue)" />
-          <circle cx="50" cy="50" r="43" pathLength="100" stroke="var(--clay)"
+          <circle cx="50" cy="50" r="43" pathLength="100" stroke="var(--accent)"
             strokeDasharray={`${lost} 100`} transform="rotate(-90 50 50)" />
         </svg>
         <strong>{percent(lost)}</strong>

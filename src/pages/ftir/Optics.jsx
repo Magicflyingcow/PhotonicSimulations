@@ -19,18 +19,18 @@ export default function Optics({
   const measurement = "#c33721";
   const face = 136 + offset;
   return (
-    <g transform="translate(11 0)" stroke="#563e30" strokeWidth="1.1" fill="none" strokeLinejoin="round">
+    <g transform="translate(11 0)" stroke="#354656" strokeWidth="1.1" fill="none" strokeLinejoin="round">
       <defs>
         <linearGradient id="ftir-glass" x2=".4" y2="1">
           <stop stopColor="#6f9fa7" />
-          <stop offset=".5" stopColor="#e5f1e8" />
+          <stop offset=".5" stopColor="#e4f3ff" />
           <stop offset="1" stopColor="#94b9bf" />
         </linearGradient>
         <linearGradient id="ftir-metal" x2="0" y2="1">
-          <stop stopColor="#866143" />
-          <stop offset=".35" stopColor="#fff3d4" />
-          <stop offset=".7" stopColor="#cbac81" />
-          <stop offset="1" stopColor="#805d44" />
+          <stop stopColor="#506677" />
+          <stop offset=".35" stopColor="#f9fcff" />
+          <stop offset=".7" stopColor="#abbcc9" />
+          <stop offset="1" stopColor="#586876" />
         </linearGradient>
         {detailed && [reference, measurement].map((color, i) => (
           <radialGradient key={color} id={`ftir-glow-${i}`}>
@@ -60,7 +60,7 @@ export default function Optics({
         ))}
         <circle r="13" fill="#302e2f" stroke="#ddc59f" />
         <circle r="9.5" fill="url(#ftir-glass)" stroke="#ffefc9" />
-        <path d="M-6 4 4-6M-2 6 6-2" stroke="#fffdf8" strokeWidth="1.7" />
+        <path d="M-6 4 4-6M-2 6 6-2" stroke="#ffffff" strokeWidth="1.7" />
       </g>
 
       {/* VCSEL, Si photodiode and InGaAs photodiode, from left to right. */}
@@ -86,14 +86,14 @@ export default function Optics({
       {/* Trapezoid beam splitter, input lens and glass compensator. */}
       <path d="M158 112 192 78h43v34Z" fill="url(#ftir-glass)" />
       <path d="M175 95h60M201 112l34-34" />
-      <path d="M164 110l30-30h35M204 111l29-29" stroke="#fffdf8" />
+      <path d="M164 110l30-30h35M204 111l29-29" stroke="#ffffff" />
       <g transform="translate(262 95) rotate(90)">
         <path d="M-14 0h28A14 10 0 0 1-14 0Z" fill="url(#ftir-glass)" />
         <path d="M-10 2q3 6 11 6" stroke="white" />
         <path d="M-18-5h6V5h-6zM12-5h6V5h-6z" fill="url(#ftir-metal)" />
       </g>
       <path d="M150 139h15v13h21v-13h54v25h-90Z" fill="url(#ftir-glass)" />
-      <path d="M152 161h85M189 150v-9h46" stroke="#fffdf8" />
+      <path d="M152 161h85M189 150v-9h46" stroke="#ffffff" />
       <path d="M150 132h14v7h-14zM187 132h12v7h-12zM228 132h12v7h-12z" fill="url(#ftir-metal)" />
       <g transform={`translate(0 ${offset})`}>
         <path d="M165 136h21v4h-21z" fill="url(#ftir-metal)" />
@@ -122,14 +122,14 @@ export default function Optics({
         )}
       </g>
       {detailed && (
-        <g className="ftir-labels" stroke="none" fill="#493d32" textAnchor="middle">
+        <g className="ftir-labels" stroke="none" fill="#333" textAnchor="middle">
           <text x="100" y="2">VCSEL</text>
           <text x="160" y="2">Si PD</text>
           <text x="220" y="2">InGaAs PD</text>
           <text x="80" y="181">MEMS chip</text>
           <text x="194" y="181">Fixed mirror</text>
           <text x="290" y="86">IR input</text>
-          <path stroke="#806b51" strokeWidth=".55" fill="none"
+          <path stroke="#607789" strokeWidth=".55" fill="none"
             d={`M231 63l14-15h12M191 86h-44l-7-7h-28M182 ${face}L201 121h52`} />
           <text x="261" y="50" textAnchor="start">Dichroic mirror</text>
           <text x="108" y="81" textAnchor="end">Beam splitter</text>

@@ -18,7 +18,7 @@ function PulseTrace({ pulses, duration, resolution }) {
     <svg className="lin-trace" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true">
       {pulses.filter(p => p.counted).map(p => (
         <rect key={p.time} x={x(p.time)} y="0" width={x(resolution)} height="120"
-          fill="var(--clay)" fillOpacity=".13" />
+          fill="var(--accent)" fillOpacity=".13" />
       ))}
       <path className="lin-threshold" d="M0 34H1000" strokeDasharray="5 4" />
       <path d={input + " H1000"} />

@@ -1,7 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import Brand from "../library/Brand";
-import "../library/library.css";
+import SiteHeader from "../library/SiteHeader";
 import "./ftir.css";
 
 export function Icon({ children }) {
@@ -19,21 +18,17 @@ export default function InstrumentHeader({
 }) {
   return (
     <>
-      <header className="library-header">
-        <Brand />
-        <nav aria-label="Simulator navigation">
-          <Link to="/"><Icon><path d="M20 12H4m7-7-7 7 7 7" /></Icon>Simulation library</Link>
-          {related ?? (guide ? (
-            <Link to="/ftir" aria-label="← Back to FTIR simulator">
-              <Icon><path d="M2 12h4l3-8 6 16 3-8h4" /></Icon>FTIR simulator
-            </Link>
-          ) : (
-            <Link to="/ftir/fourier-insight">
-              <Icon><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14" /></Icon>Fourier guide
-            </Link>
-          ))}
-        </nav>
-      </header>
+      <SiteHeader>
+        {related ?? (guide ? (
+          <Link to="/ftir" aria-label="← Back to FTIR simulator">
+            <Icon><path d="M2 12h4l3-8 6 16 3-8h4" /></Icon>FTIR simulator
+          </Link>
+        ) : (
+          <Link to="/ftir/fourier-insight">
+            <Icon><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14" /></Icon>Fourier guide
+          </Link>
+        ))}
+      </SiteHeader>
       <div className="ftir-heading ftir-row">
         <h1>{title ?? (guide ? <>Fourier <em>transform</em></> : <>FTIR <em>Interferometer</em></>)}</h1>
         <div className="ftir-actions">

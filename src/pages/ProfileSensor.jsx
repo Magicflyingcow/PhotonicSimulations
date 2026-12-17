@@ -1,9 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import Brand from "./library/Brand";
+import SiteHeader from "./library/SiteHeader";
 import Field from "./profile/Field";
 import { createNoise, speckle } from "./profile/sensor";
-import "./library/library.css";
 import "./profile/profile.css";
 
 const initialMotion = { xHz: 0.12, yHz: 0.08, xAmount: 12, yAmount: 8 };
@@ -87,13 +85,7 @@ export default function ProfileSensor() {
   return (
     <div className="library ps-page">
       <div className="library-shell">
-        <header className="library-header">
-          <Brand />
-          <nav aria-label="Simulator navigation">
-            <Link to="/">← Simulation library</Link>
-            <Link to="/?live">Live hardware</Link>
-          </nav>
-        </header>
+        <SiteHeader />
         <main>
           <div className="ps-title">
             <h1>Profile <em>sensor</em></h1>
