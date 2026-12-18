@@ -133,3 +133,34 @@
   .oct-heading h2 { font-size: 1rem; }
   .oct-speed, .oct-progress { padding-inline: 10px; }
 }
+
+.oct-sensor { border-top: 1px solid var(--line); padding: 12px 20px 16px; }
+.oct-sensor label { font-size: .97rem; }
+.oct-sensor input {
+  width: 84px;
+  padding: 4px 6px;
+  font: 1rem var(--mono);
+  text-align: right;
+  color: var(--accent);
+  border: 1px solid var(--line);
+}
+.oct-sensor .oct-switch { margin: 10px 0; }
+.oct-sensor button { flex: 1; padding: 8px 0; }
+.oct-sampling { font-size: .82rem; color: var(--muted); gap: 4px; }
+.oct-depth-mask {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: repeating-linear-gradient(135deg, #8298ae12 0 4px, #8298ae2b 4px 5px);
+  border-left: 1px dashed #72889c;
+}
+.oct-image .oct-depth-mask { border: none; border-top: 1px dashed #91a6b9; font: .8rem var(--sans); }
+@media (max-width: 850px) {
+  .oct-sensor { order: -1; border-top: none; border-bottom: 1px solid var(--line); }
+}
+@media (max-width: 540px) {
+  .oct-sensor { padding: 10px 11px 12px; }
+  .oct-sampling { font-size: .72rem; }
+}

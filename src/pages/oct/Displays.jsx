@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { columns, depthStep, lateralMm, maxNm, minNm, pixels, rows, source } from "./model";
+import { columns, depthLimit, depthStep, lateralMm, maxNm, minNm, rows, spectralPitch, wavelength } from "./model";
 
 function palette(heat) {
   const stops = heat
@@ -10,6 +10,16 @@ function palette(heat) {
     const j = Math.min(stops.length - 2, Math.floor(p));
     return stops[j].map((v, k) => v + (stops[j + 1][k] - v) * (p - j));
   });
+}
+
+function DepthMask({ size, vertical = false }) {
+  const limit = depthLimit(size);
+  if (limit >= 800) return null;
+  return (
+    <span className="oct-depth-mask" style={{ [vertical ? "top" : "left"]: limit / 8 + "%" }}>
+      {vertical && limit < 600 && "Beyond depth limit"}
+    </span>
+  );
 }
 
 export function BScan({ scan, count, selected, inspect }) {
@@ -28,7 +38,7 @@ export function BScan({ scan, count, selected, inspect }) {
     const image = ctx.createImageData(count - end, rows);
     for (let x = end; x < count; x++) {
       const { depth } = scan.lines[x];
-      for (let y = 0; y < rows; y++) {
+      for (let y = 0; y < depth.length; y++) {
         const value = Math.round((depth[y] + 80) / 35 * 255);
         const rgb = colours[Math.max(0, Math.min(255, value))];
         const i = 4 * (y * image.width + x - end);
@@ -72,7 +82,11 @@ export function BScan({ scan, count, selected, inspect }) {
                 inspect(Math.max(0, Math.min(count - 1, keys[e.key])));
               }
             }} />
-          <div className="oct-marker" style={{ left: (selected + .5) / columns * 100 + "%" }} />
+          <DepthMask size={scan.camera.size} vertical />
+          <div className="oct-marker" style={{
+            left: (selected + .5) / columns * 100 + "%",
+            height: Math.min(100, depthLimit(scan.camera.size) / 8) + "%",
+          }} />
           {[0, 200, 400, 600, 800].map(d => <span key={d} className="oct-y" style={{ top: d / 8 + "%" }}>{d}</span>)}
           {[-3, -2, -1, 0, 1, 2, 3].map(x => <span key={x} className="oct-x" style={{ left: (x + 3) / 6 * 100 + "%" }}>{x}</span>)}
           <span className="oct-depth">Depth (µm)</span>
@@ -88,11 +102,13 @@ export function BScan({ scan, count, selected, inspect }) {
   );
 }
 
-function Trace({ line, spectrum, detail, pixel, setPixel }) {
+function Trace({ line, reference, detail, pixel, setPixel }) {
+  const spectrum = Boolean(reference);
+  const pixels = line.raw.length;
   const canvas = useRef(null);
   const low = detail ? 842 : minNm, high = detail ? 858 : maxNm;
-  const start = spectrum ? Math.round((low - minNm) * (pixels - 1) / (maxNm - minNm)) : 0;
-  const end = spectrum ? pixels - 1 - start : rows - 1;
+  const start = spectrum ? Math.floor((low - minNm) / spectralPitch(pixels)) : 0;
+  const end = spectrum ? pixels - 1 - start : line.depth.length - 1;
   const labels = spectrum ? [low, (low + 850) / 2, 850, (850 + high) / 2, high] : [0, 200, 400, 600, 800];
   const bottom = spectrum ? (detail ? .6 : 0) : -90;
   const top = spectrum ? 1.4 : -30;
@@ -104,7 +120,7 @@ function Trace({ line, spectrum, detail, pixel, setPixel }) {
     function plot(values, colour, dashed) {
       ctx.beginPath();
       for (let i = start; i <= end; i++) {
-        const x = spectrum ? (i - start) / (end - start) : i * depthStep / 800;
+        const x = spectrum ? (wavelength(i, pixels) - low) / (high - low) : i * depthStep / 800;
         ctx.lineTo(width * x, (top - values[i]) / (top - bottom) * height);
       }
       ctx.setLineDash(dashed ? [10, 8] : []);
@@ -113,13 +129,13 @@ function Trace({ line, spectrum, detail, pixel, setPixel }) {
       ctx.stroke();
     }
     plot(spectrum ? line.raw : line.depth, spectrum ? "#aa2c59" : "#006e78", false);
-    if (spectrum) plot(source, "#38445b", true);
-  }, [line, spectrum, start, end, bottom, top]);
+    if (spectrum) plot(reference, "#38445b", true);
+  }, [line, reference, spectrum, start, end, bottom, top, pixels, low, high]);
 
   function probe(event) {
     const rect = event.currentTarget.getBoundingClientRect();
     const fraction = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    setPixel(Math.round(start + fraction * (end - start)));
+    setPixel(Math.min(end, Math.floor((low - minNm + fraction * (high - low)) / spectralPitch(pixels))));
   }
   return (
     <div className="oct-trace">
@@ -127,13 +143,14 @@ function Trace({ line, spectrum, detail, pixel, setPixel }) {
         aria-label={spectrum ? "Line sensor signal versus wavelength" : "Reflected amplitude in decibels versus depth"}
         onPointerMove={spectrum ? probe : undefined} onPointerDown={spectrum ? probe : undefined}
         onPointerLeave={spectrum ? () => setPixel(null) : undefined} />
+      {!spectrum && <DepthMask size={pixels} />}
       {labels.map((label, i) => <span key={i} className="oct-x" style={{ left: i * 25 + "%" }}>{label}</span>)}
       {[top, (top + bottom) / 2, bottom].map((label, i) => (
         <span key={i} className="oct-y" style={{ top: i * 50 + "%" }}>{spectrum ? label.toFixed(1) : label}</span>
       ))}
       {spectrum && pixel !== null && pixel >= start && pixel <= end && (
-        <span className="oct-probe" style={{ left: (pixel - start) / (end - start) * 100 + "%" }}>
-          <span data-right={pixel > pixels / 2}>Pixel {pixel + 1} · {(minNm + pixel * (maxNm - minNm) / (pixels - 1)).toFixed(2)} nm</span>
+        <span className="oct-probe" style={{ left: Math.max(0, Math.min(1, (wavelength(pixel, pixels) - low) / (high - low))) * 100 + "%" }}>
+          <span data-right={pixel > pixels / 2}>Pixel {pixel + 1} · {wavelength(pixel, pixels).toFixed(2)} nm</span>
         </span>
       )}
       <span className="oct-distance">{spectrum ? "Wavelength (nm)" : "Depth (µm)"}</span>
@@ -141,7 +158,7 @@ function Trace({ line, spectrum, detail, pixel, setPixel }) {
   );
 }
 
-export function Signals({ line, selected, pixel, setPixel }) {
+export function Signals({ line, reference, selected, pixel, setPixel }) {
   const [detail, setDetail] = useState(false);
   return (
     <>
@@ -153,7 +170,7 @@ export function Signals({ line, selected, pixel, setPixel }) {
           </button>
         </div>
         <p>Relative intensity <span className="oct-envelope">SLD envelope</span></p>
-        <Trace line={line} spectrum detail={detail} pixel={pixel} setPixel={setPixel} />
+        <Trace line={line} reference={reference} detail={detail} pixel={pixel} setPixel={setPixel} />
       </section>
       <section className="ftir-panel oct-chart">
         <div className="oct-heading ftir-row">

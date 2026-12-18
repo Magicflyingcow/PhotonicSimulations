@@ -4,11 +4,51 @@ import SiteHeader from "./library/SiteHeader";
 import { Icon } from "./ftir/InstrumentHeader";
 import OpticalPath from "./oct/OpticalPath";
 import { BScan, Signals } from "./oct/Displays";
-import { acquire, advance, bandwidth, centre, columns, resolutionUm, slowdown } from "./oct/model";
+import {
+  acquire, advance, bandwidth, centre, changeSensor, columns, depthLimit, maxPixels,
+  minPixels, resolutionUm, sensor, slowdown, spectralPitch,
+} from "./oct/model";
 import "./oct/oct.css";
 
-function newScan(rate) {
-  return { lines: [acquire(0, rate)], position: 1 };
+function newScan(rate, camera = sensor()) {
+  return { camera, lines: [acquire(0, rate, camera)], position: 1 };
+}
+
+function PixelControl({ size, onChange }) {
+  const [draft, setDraft] = useState(null);
+  function commit() {
+    if (draft !== null && draft !== "") {
+      const value = Math.round(Number(draft));
+      onChange(Math.max(minPixels, Math.min(maxPixels, value)));
+    }
+    setDraft(null);
+  }
+  return (
+    <div className="oct-sensor">
+      <label className="ftir-row">
+        Sensor pixels
+        <input type="number" min={minPixels} max={maxPixels} inputMode="numeric" value={draft ?? size}
+          onChange={e => {
+            const input = e.target;
+            setDraft(input.value);
+            if (input.validity.valid && input.value) onChange(input.valueAsNumber);
+          }}
+          onBlur={commit} onKeyDown={e => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") setDraft(null);
+          }} />
+      </label>
+      <div className="oct-switch" role="group" aria-label="Pixel count presets">
+        {[128, 256, 512, 1024, 2048].map(n => (
+          <button key={n} aria-pressed={n === size} onClick={() => onChange(n)}>{n.toLocaleString("en-GB")}</button>
+        ))}
+      </div>
+      <div className="ftir-row oct-sampling">
+        <span>Fixed length · {spectralPitch(size).toFixed(3)} nm/px</span>
+        <span>Depth limit {Math.round(depthLimit(size)).toLocaleString("en-GB")} µm</span>
+      </div>
+    </div>
+  );
 }
 
 export default function RetinalOct() {
@@ -44,10 +84,15 @@ export default function RetinalOct() {
   }, [running, scan]);
 
   function reset(run) {
-    setScan(newScan(rate));
+    setScan(newScan(rate, scan.camera));
     setCount(1);
     setProbe(null);
     setRunning(run);
+  }
+  function selectPixels(size) {
+    if (size === scan.camera.size) return;
+    setPixel(null);
+    setScan(changeSensor(scan, size));
   }
   function inspect(column) {
     setRunning(false);
@@ -104,6 +149,7 @@ export default function RetinalOct() {
                 <div><dt>Bandwidth</dt><dd>{bandwidth} <span>nm</span></dd></div>
                 <div><dt>Axial resolution</dt><dd>{resolutionUm.toFixed(1)} <span>µm</span></dd></div>
               </dl>
+              <PixelControl size={scan.camera.size} onChange={selectPixels} />
             </section>
             <section className="ftir-panel oct-retina">
               <BScan scan={scan} count={count} selected={selected} inspect={inspect} />
@@ -119,16 +165,17 @@ export default function RetinalOct() {
                 </div>
               </div>
             </section>
-            <Signals line={line} selected={selected} pixel={pixel} setPixel={setPixel} />
+            <Signals reference={scan.camera.reference} line={line} selected={selected} pixel={pixel} setPixel={setPixel} />
           </div>
           <details className="ftir-notes">
             <summary>How the retinal scan works</summary>
             <p>In spectral-domain optical coherence tomography (OCT), a superluminescent diode (SLD) illuminates both arms of an interferometer. The reference mirror stays fixed as the scan mirror steers the beam across 6 mm of synthetic retina. The two reflections interfere at the fibre coupler.</p>
-            <p>A grating spreads the near-infrared light across 2,048 sensor pixels. Colours and moving dashes illustrate wavelength and travel direction. Hover over the spectrum to locate a pixel on the sensor.</p>
+            <p>A grating spreads 770–930 nm across a fixed sensor length. Fewer pixels make each pixel wider, averaging more of the spectrum and reducing the depth range. Colours and moving dashes illustrate wavelength and travel direction. Hover over the spectrum to locate a pixel on the sensor.</p>
             <p>Subtracting the reference spectrum, resampling in wavenumber and taking a Fourier transform gives one depth profile (A-scan). Each new column extends the B-scan. Select an acquired column to pause and inspect it.</p>
+            <p>Changing the pixel count reprocesses the same exposures. The shaded area falls beyond the nominal depth limit. Deeper reflections can appear at shallower depths through aliasing. The sensor diagram groups pixels for visibility.</p>
             <p>Faster acquisition shortens each exposure and increases relative shot noise. Speed changes affect new columns only. Playback is slowed by a factor of {slowdown.toLocaleString("en-GB")}. Times assume a full scan at the selected rate, with no flyback time.</p>
             <p>The model assumes weak backscatter, a Gaussian source and a tissue index of 1.38. The axial resolution is the ideal estimate, 0.44 λ₀² / (n Δλ). Depth is displayed from the matched reference position with exaggerated vertical scale. The image spans −80 to −45 dB.</p>
-            <p><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5119590/">850 nm retinal phantom study</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5480497/">OCT resolution</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2968754/">Spectral processing</a></p>
+            <p><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5119590/">850 nm retinal phantom study</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5480497/">OCT resolution</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2968754/">Spectral processing</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3519436/">Pixel width and depth range</a></p>
           </details>
         </main>
         <dialog ref={dialog} onClose={() => setEnlarged(false)} aria-label="Optical path detail" className="oct-dialog">

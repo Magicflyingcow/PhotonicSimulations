@@ -1,5 +1,4 @@
 import React, { useId } from "react";
-import { pixels } from "./model";
 
 function Lens({ id, x, y, radius, vertical = false }) {
   return (
@@ -62,12 +61,13 @@ export function Eye({ offset = 0 }) {
 const spectrum = ["#6146be", "#485fc8", "#168bc4", "#0aa0a2", "#389e75", "#bdac25", "#f6a319", "#ed6223", "#d22536"];
 
 function Spectrometer({ id, raw, pixel }) {
+  const groups = Math.ceil(raw.length / 16);
   return (
     <g>
       <rect x="13" y="247" width="574" height="164" rx="7" fill="#e4ebf0" stroke="#bac9d3" />
       <path d="M22 272h556" stroke="#c0ced7" />
       <text x="49" y="265" className="oct-caption">Spectrometer</text>
-      <text x="570" y="265" textAnchor="end">2,048 pixels</text>
+      <text x="570" y="265" textAnchor="end">{raw.length.toLocaleString("en-GB")} pixels</text>
       <rect x="54" y="321" width="28" height="18" rx="2" fill={`url(#${id}-metal)`} stroke="#475764" />
       <path d="M82 330L128 311H220V349H128Z" fill="#bf3f74" opacity=".15" />
       {[-1, 0, 1].map(i => <path key={i} d={`M82 330L128 ${330 + i * 18}h88`} stroke="#ac3869" fill="none" />)}
@@ -91,12 +91,12 @@ function Spectrometer({ id, raw, pixel }) {
       <rect x="517" y="278" width="29" height="104" rx="2" fill={`url(#${id}-metal)`} stroke="#41505d" />
       <path d="M548 281v98" stroke="#ab7925" strokeDasharray="2 2" strokeWidth="6"/>
       <rect x="520" y="281" width="20" height="98" fill="#132330" />
-      {Array.from({ length: 32 }, (_, i) => (
-        <rect key={i} x="521" y={282 + i * 3} width="18" height="2.3"
-          fill={spectrum[Math.round(i * 8 / 31)]}
-          opacity={.22 + .78 * Math.min(1, raw[Math.round((pixels - 1) * i / 31)])} />
+      {Array.from({ length: groups }, (_, i) => (
+        <rect key={i} x="521" y={282 + 96 * i / groups} width="18" height={80 / groups}
+          fill={spectrum[Math.round(i * 8 / (groups - 1))]}
+          opacity={.22 + .78 * Math.min(1, raw[Math.floor((i + .5) * raw.length / groups)])} />
       ))}
-      {pixel != null && <path d={`M553 ${282 + 96 * pixel / (pixels - 1)}l13 -6v12Z`} fill="#c00" />}
+      {pixel != null && <path d={`M553 ${282 + 96 * (pixel + .5) / raw.length}l13 -6v12Z`} fill="#c00" />}
       <g textAnchor="middle">
         <text x="125" y="396">Collimator</text>
         <text x="233" y="396">Grating</text>
