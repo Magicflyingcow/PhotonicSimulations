@@ -172,9 +172,70 @@ function measure(field, rate, camera) {
   return { field, rate, raw, depth: reconstruct(raw, camera.reference) };
 }
 
+// One k-clocked laser sweep produces one A-scan. The sweep is linear in
+// wavenumber, so time samples are not equally spaced in wavelength.
+export const laserCentre = 1050;
+export const sweepSamples = 1024;
+const padded = 4096;
+
+export function sweptSource(span = 100) {
+  if (!(span >= 60 && span <= 120)) throw new RangeError("Sweep span must be 60–120 nm");
+  const highK = k(laserCentre - span / 2);
+  const step = (highK - k(laserCentre + span / 2)) / (sweepSamples - 1);
+  const wavelengths = new Float64Array(sweepSamples);
+  const power = new Float64Array(sweepSamples);
+  for (let i = 0; i < sweepSamples; i++) {
+    wavelengths[i] = 2 * Math.PI * 1000 / (highK - i * step);
+    power[i] = gaussian(2 * Math.sqrt(Math.log(2)) * (i / (sweepSamples - 1) - .5) / .6);
+  }
+  // Round-trip phase advances by 2 n Δk z. Convert between the common tissue
+  // grid and the FFT bins for this sweep, with zero padding for interpolation.
+  const binsPerRow = depthStep * index * padded * step / Math.PI;
+  return { swept: true, bandwidth: span, wavelengths, power, binsPerRow };
+}
+
+export function sweptDepth(difference, laser) {
+  const re = new Float64Array(padded), im = new Float64Array(padded);
+  re.set(difference);
+  fftRadix2(re, im);
+  const bins = new Float64Array(padded / 2);
+  for (let j = 0; j < bins.length; j++) bins[j] = Math.hypot(re[j], im[j]) / difference.length;
+  const depth = new Float32Array(rows);
+  for (let j = 0; j < rows; j++) {
+    depth[j] = 20 * Math.log10(Math.max(1e-9, sample(bins, j * laser.binsPerRow)));
+  }
+  return depth;
+}
+
+export function balancedSweep(scatterers, rate, seed, laser) {
+  const re = new Float64Array(padded), im = new Float64Array(padded);
+  re.set(scatterers.re);
+  im.set(scatterers.im);
+  fftRadix2(re, im);
+  const a = new Float32Array(sweepSamples), b = new Float32Array(sweepSamples);
+  const raw = new Float32Array(sweepSamples);
+  const rand = random(seed + columns + 1);
+  const noise = () => rand() + rand() + rand() - 1.5;
+  for (let i = 0; i < sweepSamples; i++) {
+    const bin = i * laser.binsPerRow;
+    const r = sample(re, bin), q = sample(im, bin);
+    const power = laser.power[i] * (1 + .04 * noise());
+    // Complementary 50:50 outputs |1 ± E|² / 2 share the same laser
+    // fluctuations, with independent normalised shot noise on each diode.
+    const background = .5 * power * (1 + r * r + q * q);
+    const shot = .009 * Math.sqrt(power * rate / 100);
+    a[i] = Math.max(0, background + power * r + shot * noise());
+    b[i] = Math.max(0, background - power * r + shot * noise());
+    raw[i] = a[i] - b[i];
+  }
+  return { rate, a, b, raw, depth: sweptDepth(raw, laser) };
+}
+
 export function acquire(column, rate, camera = sensor(), y = 0) {
   const seed = column + Math.round(y * 1000) * (columns + 1);
-  return measure(expose(retina(column, y), rate, seed, camera.spectrum), rate, camera);
+  const tissue = retina(column, y);
+  if (camera.swept) return balancedSweep(tissue, rate, seed, camera);
+  return measure(expose(tissue, rate, seed, camera.spectrum), rate, camera);
 }
 
 function sampleAt(scan, i, rate) {
@@ -204,7 +265,7 @@ export function newScan(rate, camera = sensor(), slices = 1) {
 export function reprocess(scan, target, limit) {
   for (let i = target.lines.length; i < Math.min(scan.lines.length, limit); i++) {
     const line = scan.lines[i];
-    const sameSource = target.camera.bandwidth === scan.camera.bandwidth;
+    const sameSource = !target.camera.swept && target.camera.bandwidth === scan.camera.bandwidth;
     storeLine(target, sameSource && line.field
       ? measure(line.field, line.rate, target.camera)
       : sampleAt(target, i, line.rate));
@@ -212,7 +273,8 @@ export function reprocess(scan, target, limit) {
 }
 
 export function changeSensor(scan, size, bandwidth = scan.camera.bandwidth) {
-  const target = { ...scan, camera: sensor(size, bandwidth), lines: [] };
+  const camera = scan.camera.swept ? sweptSource(bandwidth) : sensor(size, bandwidth);
+  const target = { ...scan, camera, lines: [] };
   reprocess(scan, target, scan.lines.length);
   return target;
 }

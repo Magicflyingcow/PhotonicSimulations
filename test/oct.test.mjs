@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   acquire, advance, changeSensor, columns, depthStep, expose, lateralMm, maxNm, minNm, maxPixels,
+  balancedSweep, sweptDepth, sweptSource,
   lineAt, newScan, playbackSeconds, reprocess, sliceMm, volumeSlices,
   depthLimit, readSensor, reconstruct, resolutionUm, retina, rows, sensor, source, spectralPitch, wavelength,
 } from "../src/pages/oct/model.js";
@@ -153,4 +154,54 @@ test("bandwidth and sensor changes preserve acquisition rates and allow recovery
   assert.notDeepEqual(narrow.lines[0].depth, scan.lines[0].depth);
   assert.deepEqual(narrow.lines[1], acquire(1, 120, sensor(777, 10)));
   assert.deepEqual(changeSensor(narrow, 777, 50), scan);
+});
+
+test("the laser sweeps across its specified wavelength range at uniform k intervals", () => {
+  for (const span of [60, 80, 100, 110, 120]) {
+    const { wavelengths } = sweptSource(span);
+    assert.equal(wavelengths.length, 1024);
+    assert.ok(Math.abs(wavelengths[0] - (1050 - span / 2)) < 1e-9);
+    assert.ok(Math.abs(wavelengths.at(-1) - (1050 + span / 2)) < 1e-9);
+    const step = 1 / wavelengths[0] - 1 / wavelengths[1];
+    for (let i = 1; i < wavelengths.length; i++) {
+      assert.ok(Math.abs(1 / wavelengths[i - 1] - 1 / wavelengths[i] - step) < 1e-15);
+    }
+  }
+  assert.throws(() => sweptSource(0), RangeError);
+});
+
+test("balanced detection cancels the shared background and retains complementary fringes", () => {
+  const laser = sweptSource();
+  const re = new Float64Array(maxPixels), im = re.slice();
+  const dark = balancedSweep({ re, im }, 0, 42, laser);
+  assert.ok(dark.a[512] > .45);
+  assert.deepEqual(dark.a, dark.b);
+  assert.ok(dark.raw.every(v => v === 0));
+  re[230] = .02;
+  const line = balancedSweep({ re, im }, 0, 42, laser);
+  assert.ok(line.raw.some(v => v > .02) && line.raw.some(v => v < -.02));
+  assert.ok(line.raw.every((v, i) => v === Math.fround(line.a[i] - line.b[i])));
+  assert.equal(line.depth.indexOf(Math.max(...line.depth)), 230);
+});
+
+test("swept-source calibration retains known reflector depths when the span changes", () => {
+  for (const span of [60, 100, 120]) {
+    const laser = sweptSource(span);
+    for (const um of [62, 340, 725]) {
+      const current = laser.wavelengths.map((nm, i) =>
+        .04 * laser.power[i] * Math.cos(4 * Math.PI * 1.38 * um * 1000 / nm));
+      const depth = sweptDepth(current, laser);
+      assert.ok(Math.abs(depth.indexOf(Math.max(...depth)) * depthStep - um) < depthStep);
+    }
+  }
+});
+
+test("sweep reconstruction keeps scan position, rates and volume slice coordinates", () => {
+  const scan = newScan(100, sweptSource(), volumeSlices);
+  advance(scan, 320, 100, 16);
+  assert.deepEqual(lineAt(scan, columns), acquire(0, 100, scan.camera, -1.75));
+  const narrower = changeSensor(scan, undefined, 60);
+  assert.equal(narrower.position, scan.position);
+  assert.notDeepEqual(scan.lines[columns].depth, narrower.lines[columns].depth);
+  assert.deepEqual(lineAt(narrower, columns), acquire(0, 100, sweptSource(60), -1.75));
 });
