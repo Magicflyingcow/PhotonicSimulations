@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { diffuseProbe, reflectance } from "../src/pages/nirs/diffusion.js";
 import {
   channels, duration, estimate, experiment, gripEnd, gripStart, hz, indexAt, phaseAt, transmit, unmix,
 } from "../src/pages/nirs/model.js";
@@ -64,5 +65,56 @@ test("estimators stay finite and track the synthetic input at both extremes of t
     }
     assert.ok(pulseError / (duration * hz) < 3);
     assert.ok(oxygenError / (duration * hz) < .5);
+  }
+});
+
+test("diffusion dipole returns flux per unit area and the detector converts it to µA", () => {
+  // Matched boundary, 20 mm radius, µa = .01 mm⁻¹ and µs′ = 1 mm⁻¹.
+  const flux = reflectance(20, .01, 1);
+  assert.ok(Math.abs(flux - 4.42427269935e-6) < 1e-16);
+  const probe = diffuseProbe(channels, 20);
+  const oxy = (.01 - .002) / (Math.LN10 * 1e-7 * 816);
+  assert.ok(Math.abs(probe.measure(oxy, 0)[1] - flux * 4 * 1000 * .52) < 1e-12);
+  for (const invalid of [9, 41, NaN, Infinity]) {
+    assert.throws(() => diffuseProbe(channels, invalid), RangeError);
+  }
+});
+
+test("wider spacing reduces each return and increases its differential pathlength", () => {
+  let previous;
+  for (let mm = 10; mm <= 40; mm++) {
+    const probe = diffuseProbe(channels, mm);
+    const current = probe.measure(55, 25);
+    const paths = current.map((value, i) => probe.pathLength(value, i));
+    for (let i = 0; i < channels.length; i++) {
+      assert.ok(current[i] > 0 && paths[i] > mm);
+      if (previous) {
+        assert.ok(current[i] < previous.current[i]);
+        assert.ok(paths[i] > previous.paths[i]);
+      }
+    }
+    const hb = unmix(current, probe);
+    assert.ok(Math.abs(hb.oxy - 55) < .001);
+    assert.ok(Math.abs(hb.deoxy - 25) < .001);
+    previous = { current, paths };
+  }
+});
+
+test("reflectance recovers a common exercise across probe spacings and noise settings", () => {
+  const reference = experiment(100, 72, 0);
+  assert.equal(reference.probe, null);
+  for (const mm of [10, 25, 40]) for (const noise of [0, .004]) {
+    const { samples, result } = experiment(100, 72, noise, mm);
+    const rest = result[indexAt(10)], grip = result[indexAt(35)];
+    assert.ok(grip.average[0] < rest.average[0] && grip.average[2] > rest.average[2]);
+    assert.ok(grip.saturation < rest.saturation - 20 && grip.bpm > rest.bpm + 20);
+    let error = 0;
+    for (let i = indexAt(0); i < samples.length; i++) {
+      assert.equal(samples[i].saturation, reference.samples[i].saturation);
+      assert.ok(samples[i].current.every(v => v > 0));
+      assert.ok(Number.isFinite(result[i].bpm));
+      error += Math.abs(result[i].saturation - samples[i].saturation);
+    }
+    assert.ok(error / (duration * hz) < (noise ? .5 : .001));
   }
 });

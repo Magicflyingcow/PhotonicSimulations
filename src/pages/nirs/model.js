@@ -1,3 +1,5 @@
+import { diffuseProbe } from "./diffusion.js";
+
 // Molar extinction coefficients in cm⁻¹ M⁻¹, HbO₂ and Hb respectively.
 // Scott Prahl, https://omlc.org/spectra/hemoglobin/summary.html
 // Responsivities (A/W) and static tissue transmission are illustrative.
@@ -32,10 +34,12 @@ const oo = channels.reduce((s, c) => s + c.oxy ** 2, 0);
 const dd = channels.reduce((s, c) => s + c.deoxy ** 2, 0);
 const od = channels.reduce((s, c) => s + c.oxy * c.deoxy, 0);
 const det = oo * dd - od * od;
-export function unmix(currents) {
+export function unmix(currents, probe) {
   let o = 0, d = 0;
   for (let i = 0; i < channels.length; i++) {
-    const absorbance = -Math.log10(currents[i] / reference[i]) * 1e6 / pathCm;
+    const absorbance = probe
+      ? probe.absorption(currents[i], i)
+      : -Math.log10(currents[i] / reference[i]) * 1e6 / pathCm;
     o += absorbance * channels[i].oxy;
     d += absorbance * channels[i].deoxy;
   }
@@ -51,7 +55,8 @@ function response(t, rise, fall) {
 }
 
 // Build the input and detector data independently of their analysis.
-function generate(effort, restingRate, noise) {
+function generate(effort, restingRate, noise, probe) {
+  const measure = probe?.measure ?? transmit;
   let state = 39125;
   function random() {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -73,8 +78,12 @@ function generate(effort, restingRate, noise) {
     const arterial = 2.4 * pulse;
     const oxy = tissue * saturation / 100 + .98 * arterial;
     const total = tissue + arterial;
-    const current = transmit(oxy, total - oxy).map(value =>
-      value * (1 + noise * (random() + random() + random() - 1.5)));
+    const current = measure(oxy, total - oxy).map(value => {
+      // A fixed receiver floor becomes significant for weak diffuse returns.
+      // In µA, 0.01 pA RMS at the low noise setting.
+      const amplitude = probe ? Math.hypot(noise * value, noise * .000025) : noise * value;
+      return Math.max(1e-12, value + amplitude * (random() + random() + random() - 1.5));
+    });
     return { t, pulse, rate, saturation: 100 * oxy / total, current };
   });
 }
@@ -82,14 +91,14 @@ function generate(effort, restingRate, noise) {
 // Causal analysis. Only the three measured current streams enter here.
 // Smooth over 50 ms, track a slow baseline, then detect systolic maxima in
 // total Hb. Count a peak only after the signal has fallen again.
-export function estimate(currents) {
+export function estimate(currents, probe) {
   const beats = [];
   const result = [];
   const recent = [];
   let baseline, peak = null, interval = null;
   const mean = [0, 0, 0];
   currents.forEach((current, i) => {
-    const hb = unmix(current);
+    const hb = unmix(current, probe);
     recent.push(hb.total);
     if (recent.length > 5) recent.shift();
     const smooth = recent.reduce((sum, v) => sum + v, 0) / recent.length;
@@ -117,8 +126,9 @@ export function estimate(currents) {
   return { result, beats };
 }
 
-export function experiment(effort = 70, restingRate = 72, noise = .0008) {
-  const samples = generate(effort, restingRate, noise);
-  const { result, beats } = estimate(samples.map(s => s.current));
-  return { samples, result, beats };
+export function experiment(effort = 70, restingRate = 72, noise = .0008, separation = null) {
+  const probe = separation === null ? null : diffuseProbe(channels, separation);
+  const samples = generate(effort, restingRate, noise, probe);
+  const { result, beats } = estimate(samples.map(s => s.current), probe);
+  return { samples, result, beats, probe };
 }

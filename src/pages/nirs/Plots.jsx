@@ -16,7 +16,7 @@ function GripBand() {
   return <div className="nir-band" style={{ left: gripStart / duration * 100 + "%", width: (gripEnd - gripStart) / duration * 100 + "%" }} />;
 }
 
-function ChannelPlot({ data, index, channel, mode }) {
+function ChannelPlot({ data, index, channel, mode, scale, unit }) {
   const { colour, nm } = channels[channel];
   const relative = mode === "Pulse", full = mode === "Trend";
   const start = full ? indexAt(0) : index - windowSize;
@@ -24,21 +24,24 @@ function ChannelPlot({ data, index, channel, mode }) {
   const samples = mode === "Current" ? data.samples : data.result;
   const field = full ? "average" : relative ? "relative" : "current";
   const { points, low, high } = useMemo(() => {
-    const values = samples.slice(start, end + 1).map(point => point[field][channel]);
-    const margin = relative ? .4 : .025;
-    const low = Math.floor((Math.min(...values) - margin) * 100) / 100;
-    const high = Math.ceil((Math.max(...values) + margin) * 100) / 100;
+    const values = samples.slice(start, end + 1).map(point => point[field][channel] * scale);
+    const min = Math.min(...values), max = Math.max(...values);
+    const margin = relative ? .4 : data.probe ? Math.max((max - min) * .1, max * .003) : .025;
+    const low = min - margin, high = max + margin;
     return { points: polyline(values, low, high, full ? 10 : 1), low, high };
-  }, [samples, field, start, end, channel, relative, full]);
-  const format = v => relative ? v.toFixed(1) : v.toFixed(2);
-  const unit = relative ? "%" : "µA";
-  const value = samples[index][field][channel];
+  }, [samples, field, start, end, channel, relative, full, scale, data.probe]);
+  function format(v) {
+    if (relative) return v.toFixed(1);
+    if (!data.probe) return v.toFixed(2);
+    return Math.abs(v) >= 1000 ? v.toFixed(0) : v.toPrecision(4);
+  }
+  const value = samples[index][field][channel] * scale;
   const position = (index - start) / (end - start) * 100 + "%";
   return (
     <div className="nir-channel" style={{ "--wave": colour, "--time": position }}>
       <div className="ftir-row">
         <span><i />{nm} nm</span>
-        <span className="nir-value">{value.toFixed(relative ? 2 : 3)} {unit}</span>
+        <span className="nir-value">{data.probe && !relative ? format(value) : value.toFixed(relative ? 2 : 3)} {unit}</span>
       </div>
       <div className="nir-plot">
         <span className="nir-high">{format(high)}</span>
@@ -60,11 +63,14 @@ function ChannelPlot({ data, index, channel, mode }) {
 
 export function Signals({ data, index, mode, setMode }) {
   const full = mode === "Trend";
-  const captions = { Current: "Photodiode current · µA", Pulse: "Change from 1 s mean", Trend: "1 s mean current · µA" };
+  // Keep the same units for all channels throughout a recording.
+  const scale = mode === "Pulse" || !data.probe ? 1 : data.probe.separation < 24 ? 1e3 : 1e6;
+  const unit = mode === "Pulse" ? "%" : scale === 1 ? "µA" : scale === 1e3 ? "nA" : "pA";
+  const captions = { Current: `Photodiode current · ${unit}`, Pulse: "Change from 1 s mean", Trend: `1 s mean current · ${unit}` };
   return (
     <section className="ftir-panel nir-signals">
       <div className="nir-head ftir-row">
-        <h2>Transmitted light</h2>
+        <h2>{data.probe ? "Reflected light" : "Transmitted light"}</h2>
         <div className="nir-switch" role="group" aria-label="Photodiode signal">
           {Object.keys(captions).map(key => (
             <button key={key} aria-pressed={mode === key} onClick={() => setMode(key)}>{key}</button>
@@ -72,7 +78,7 @@ export function Signals({ data, index, mode, setMode }) {
         </div>
       </div>
       <div className="nir-traces">
-        {channels.map(({ nm }, i) => <ChannelPlot key={nm} data={data} index={index} channel={i} mode={mode} />)}
+        {channels.map(({ nm }, i) => <ChannelPlot key={nm} data={data} index={index} channel={i} mode={mode} scale={scale} unit={unit} />)}
         <div className="nir-axis">
           {(full ? ["0", "20", "40", "60 s"] : ["−6 s", "−4 s", "−2 s", "Now"]).map(label => <span key={label}>{label}</span>)}
         </div>
