@@ -1,0 +1,139 @@
+.nir .ftir-heading { padding-block: 23px; }
+.nir .ftir-actions button { white-space: nowrap; }
+.nir .ftir-actions button:hover { color: var(--accent); }
+.nir .ftir-actions .ftir-play:hover { color: white; }
+.nir-protocol, .nir-settings {
+  display: grid;
+  align-items: center;
+  gap: 22px;
+  padding: 14px 20px;
+  background: var(--plot);
+  font-size: .92rem;
+}
+.nir-protocol { grid-template-columns: auto 1fr 106px auto; margin-bottom: var(--gap); }
+.nir-protocol .ftir-range { display: block; }
+.nir-protocol .ftir-range input { display: block; }
+.nir-value { font: .9rem var(--mono); white-space: nowrap; }
+.nir select { padding: 7px 10px; background: white; border: 1px solid var(--line); font-weight: 600; }
+.nir-switch { display: flex; }
+.nir-switch button { background: white; font-size: .84rem; padding: 7px 13px; border: 1px solid var(--line); white-space: nowrap; }
+.nir-switch button + button { margin-left: -1px; }
+.nir-switch button:hover { border-color: var(--accent); z-index: 1; color: var(--accent); }
+.nir-switch button[aria-pressed=true] {
+  background: var(--selected, var(--action));
+  color: white;
+  border-color: var(--selected, var(--action));
+}
+.nir-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+.nir-head { min-height: 60px; padding-inline: 19px; }
+.nir-head h2 { font-size: 1.35rem; }
+.nir-head > span, .nir-caption, .nir-key { font-size: .83rem; color: var(--muted); }
+.nir-probe, .nir-signals { display: flex; flex-direction: column; }
+.nir-diagram { flex: 1; background: var(--plot); display: grid; align-items: center; }
+.nir-diagram svg { width: 100%; max-height: 386px; }
+.nir-focus { min-height: 61px; font-size: .91rem; padding: 10px 19px; }
+.nir-traces { display: grid; flex: 1; grid-template-rows: repeat(3, 1fr) auto; gap: 12px; padding: 0 22px 15px 18px; }
+.nir-channel { display: flex; flex-direction: column; }
+.nir-channel .ftir-row { font-size: .85rem; color: var(--wave); font-weight: bold; margin-bottom: 10px; }
+.nir-channel .ftir-row i { display: inline-block; background: var(--wave); width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; }
+.nir-plot {
+  position: relative;
+  margin-left: 45px;
+  min-height: 67px;
+  flex: 1;
+  font: .71rem var(--mono);
+  color: var(--muted);
+  background-image: linear-gradient(to bottom, #798d9c25 1px, transparent 1px), linear-gradient(to right, #798d9c25 1px, transparent 1px);
+  background-size: 16.6666667% 50%;
+  border-block-end: 1px solid #c4ced5;
+  border-inline: 1px solid #c4ced5;
+}
+.nir-plot svg { display: block; width: 100%; height: 100%; position: absolute; inset: 0; }
+.nir-high, .nir-low { position: absolute; right: calc(100% + 8px); }
+.nir-high { top: 0; transform: translateY(-45%); }
+.nir-low { bottom: 0; transform: translateY(45%); }
+.nir-tip, .nir-beat { display: block; position: absolute; left: 100%; transform: translate(-50%, -50%); }
+.nir-tip { border-radius: 50%; background: var(--wave); width: 9px; height: 9px; border: 1px solid white; }
+.nir-beat, .nir-triangle { border: 5px solid transparent; border-top: 7px solid #354862; }
+.nir-beat { top: 8px; }
+.nir-triangle { display: inline-block; margin-right: 6px; vertical-align: -3px; }
+.nir-axis { display: flex; justify-content: space-between; font: .71rem var(--mono); color: var(--muted); }
+.nir-traces .nir-axis { margin-left: 45px; }
+.nir-axis span:first-child { transform: translateX(-25%); }
+.nir-axis span:last-child { transform: translateX(25%); }
+.nir-caption { border-top: 1px solid var(--line); padding: 13px 19px; }
+.nir-trend output { color: var(--wave); font: 1.65rem var(--mono); letter-spacing: -.045em; }
+.nir-trend small { font: .94rem var(--sans); letter-spacing: 0; }
+.nir-key { padding-inline: 19px; justify-content: flex-start; gap: 18px; }
+.nir-key span::before { content: ""; display: inline-block; width: 20px; vertical-align: middle; margin-right: 6px; border-bottom: 2px solid var(--wave); }
+.nir-key span + span::before { border-bottom: 2px dashed #697786; }
+.nir-trend .nir-plot { margin: 17px 23px 42px 53px; height: 108px; background-size: 25% 25%; cursor: crosshair; touch-action: pan-y; }
+.nir-trend .nir-plot > * { pointer-events: none; }
+.nir-trend .nir-axis { position: absolute; inset: calc(100% + 9px) 0 auto; }
+.nir-band { position: absolute; inset-block: 0; background: #72879c12; }
+.nir-cursor { position: absolute; top: 0; bottom: 0; left: var(--time); border-left: 1px solid var(--wave); }
+.nir-trend .nir-tip { left: var(--time); }
+.nir-estimated { clip-path: inset(0 calc(100% - var(--time)) 0 0); }
+.nir-settings { grid-template-columns: 1fr 1fr auto; gap: 42px; margin-top: var(--gap); }
+.nir-settings label:last-child { display: flex; gap: 12px; align-items: center; }
+.nir .ftir-notes a { color: var(--accent); text-decoration: underline; }
+@media (max-width: 1030px) {
+  .nir-head, .nir-caption, .nir-focus, .nir-key { padding-inline: 14px; }
+  .nir-head h2 { font-size: 1.15rem; }
+  .nir-switch button { padding-inline: 9px; }
+  .nir-settings { gap: 22px; }
+  .nir-traces { gap: 10px; }
+}
+@media (max-width: 870px) {
+  .nir-grid { grid-template-columns: minmax(0, 1fr); }
+  .nir-diagram svg { max-height: 346px; }
+  .nir-settings { grid-template-columns: 1fr 1fr; gap: 12px 28px; }
+  .nir-settings label:last-child { grid-column: 1 / -1; justify-content: space-between; }
+  .nir-protocol { gap: 12px; padding-inline: 12px; }
+  .nir-trend .nir-plot { height: 124px; }
+}
+@media (max-width: 710px) {
+  .nir-protocol { grid-template-columns: 1fr auto; }
+  .nir-protocol select { grid-area: 1 / 2; justify-self: end; }
+  .nir-protocol .nir-switch button { flex: 1; }
+  .nir-settings { grid-template-columns: 1fr; }
+}
+@media (max-width: 540px) {
+  .nir .ftir-heading { padding-block: 18px; }
+  .nir .ftir-heading h1 { font-size: min(6.6vw, 1.95rem); }
+  .nir-head { min-height: 52px; gap: 6px; }
+  .nir-head h2 { font-size: 1.08rem; }
+  .nir-switch button { padding: 7px; font-size: .76rem; }
+  .nir-protocol { padding: 10px; }
+  .nir select { font-size: .82rem; padding: 7px; }
+  .nir-value { font-size: .81rem; }
+  .nir-diagram svg g[font-size] { font-size: 18px; }
+  .nir-focus { min-height: 52px; font-size: .8rem; }
+  .nir-focus button span { display: none; }
+  .nir-head > span, .nir-caption, .nir-key { font-size: .76rem; }
+  .nir-traces { padding: 5px 15px 15px 10px; gap: 15px; }
+  .nir-trend output { font-size: 1.34rem; }
+  .nir-trend small { font-size: .8rem; }
+  .nir-trend .nir-plot { height: 96px; margin-inline: 41px 18px; }
+}
+@media (max-width: 370px) {
+  .nir-protocol { gap: 8px; padding-inline: 7px; }
+  .nir-head, .nir-caption, .nir-focus, .nir-key { padding-inline: 9px; }
+  .nir-head h2 { font-size: 1rem; }
+  .nir-switch button { font-size: .71rem; padding-inline: 6px; }
+  .nir select { padding-inline: 3px; }
+  .nir .ftir-actions { gap: 6px; }
+  .nir .ftir-actions button { padding-inline: 8px; }
+}
+.nir-head button[aria-label] { padding: 7px; margin-right: -7px; }
+.nir-head button[aria-label]:hover { color: var(--accent); }
+.nir-large { margin: auto; padding: 0; width: min(960px, 96vw); color: var(--ink); }
+.nir-large::backdrop { background: #13243599; }
+.nir-large > div:last-child { overflow: auto; background: var(--plot); max-height: calc(92dvh - 60px); }
+.nir-large svg { width: 100%; min-width: 620px; }
+.nir-large button { padding: 6px 10px; border: 1px solid var(--line); }
+@media (max-width: 420px) {
+  .nir-signals .nir-head { padding-block: 10px; gap: 10px; }
+  .nir-signals .nir-switch { width: 100%; }
+  .nir-signals button { flex: 1; }
+}

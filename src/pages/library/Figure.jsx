@@ -1,4 +1,5 @@
 import React from "react";
+import { Tissue } from "../nirs/Tissue";
 import { Eye } from "../oct/OpticalPath";
 import Interferometer from "../ftir/Optics";
 
@@ -184,7 +185,16 @@ function RetinalScan() {
   );
 }
 
+function Oximetry() {
+  return (
+    <g transform="translate(34 -8) scale(.47)">
+      <Tissue compact time={0} sample={{ saturation: 71, pulse: .5, current: [3.45, 4.45, 4.65] }} />
+    </g>
+  );
+}
+
 const plates = {
+  "/nirs": Oximetry,
   "/oct": RetinalScan,
   "/ftir": Interferometer,
   "/pmt": Oscilloscope,

@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  channels, duration, estimate, experiment, gripEnd, gripStart, hz, indexAt, phaseAt, transmit, unmix,
+} from "../src/pages/nirs/model.js";
+
+test("the three LEDs distinguish haemoglobin species and preserve the near-isosbestic channel", () => {
+  assert.deepEqual(channels.map(c => c.nm), [760, 800, 850]);
+  const high = transmit(65, 15), low = transmit(30, 50);
+  assert.ok(high[0] > low[0]);
+  assert.ok(high[2] < low[2]);
+  assert.ok(Math.abs(high[1] / low[1] - 1) < .03);
+});
+
+test("the inverse recovers concentrations from independently specified calibrated currents", () => {
+  const current = [
+    7.68 * 10 ** (-5.04e-6 * (586 * 55 + 1548.52 * 25)),
+    9.36 * 10 ** (-5.04e-6 * (816 * 55 + 761.72 * 25)),
+    11.2 * 10 ** (-5.04e-6 * (1058 * 55 + 691.32 * 25)),
+  ];
+  const hb = unmix(current);
+  assert.ok(Math.abs(hb.oxy - 55) < 1e-9);
+  assert.ok(Math.abs(hb.deoxy - 25) < 1e-9);
+  assert.ok(Math.abs(hb.saturation - 68.75) < 1e-9);
+});
+
+test("heart rate is estimated from measured pulses and a flat trace reports no beats", () => {
+  for (const bpm of [50, 75, 120]) {
+    const currents = Array.from({ length: 8 * hz }, (_, i) =>
+      transmit(55 + 1.35 * Math.sin(2 * Math.PI * i * bpm / (60 * hz)), 25));
+    const { result, beats } = estimate(currents);
+    assert.ok(Math.abs(result.at(-1).bpm - bpm) < 1);
+    assert.ok(beats.every(b => b.detected > b.index));
+    assert.equal(result[beats[1].detected - 1].bpm, null);
+  }
+  const flat = estimate(Array(800).fill(transmit(55, 25)));
+  assert.equal(flat.result.at(-1).bpm, null);
+  assert.equal(flat.beats.length, 0);
+});
+
+test("the handgrip lowers local saturation and raises pulse rate before recovery", () => {
+  const { samples, result } = experiment();
+  const rest = result[indexAt(10)], grip = result[indexAt(35)], recovery = result.at(-1);
+  assert.equal(samples.length, indexAt(duration) + 1);
+  assert.deepEqual([0, gripStart, gripEnd, duration].map(phaseAt), [0, 1, 2, 2]);
+  assert.ok(rest.saturation > grip.saturation + 15 && recovery.saturation > grip.saturation + 15);
+  assert.ok(grip.bpm > rest.bpm + 15 && grip.bpm > recovery.bpm + 15);
+  assert.ok(grip.average[0] < rest.average[0] && grip.average[2] > rest.average[2]);
+  const i = indexAt(35);
+  const average = samples.slice(i - hz + 1, i + 1).reduce((sum, s) => sum + s.current[1] / hz, 0);
+  assert.ok(Math.abs(average - grip.average[1]) < 1e-10);
+  assert.ok(Math.abs(grip.relative[1] - 100 * (samples[i].current[1] / average - 1)) < 1e-10);
+});
+
+test("estimators stay finite and track the synthetic input at both extremes of the controls", () => {
+  for (const effort of [0, 100]) for (const rate of [50, 100]) {
+    const { samples, result } = experiment(effort, rate, .004);
+    let pulseError = 0, oxygenError = 0;
+    for (let i = indexAt(0); i < samples.length; i++) {
+      assert.ok(samples[i].current.every(v => v > 0));
+      assert.ok(Number.isFinite(result[i].bpm));
+      pulseError += Math.abs(samples[i].rate - result[i].bpm);
+      oxygenError += Math.abs(samples[i].saturation - result[i].saturation);
+    }
+    assert.ok(pulseError / (duration * hz) < 3);
+    assert.ok(oxygenError / (duration * hz) < .5);
+  }
+});
