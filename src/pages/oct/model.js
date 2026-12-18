@@ -6,11 +6,15 @@ const pixels = maxPixels;
 export const columns = 512;
 export const widthMm = 6;
 export const centre = 850;
-export const bandwidth = 50; // Gaussian intensity FWHM, nm
+export const defaultBandwidth = 50; // Gaussian intensity FWHM, nm
 export const minNm = 770, maxNm = 930;
 export const index = 1.38;
-export const resolutionUm = 2 * Math.log(2) / Math.PI * centre ** 2 / bandwidth / index / 1000;
+export const resolutionUm = bandwidth => 2 * Math.log(2) / Math.PI * centre ** 2 / bandwidth / index / 1000;
 export const slowdown = 1000;
+export const volumeSlices = 17;
+export const spanMm = 4;
+export const sliceMm = (slice, slices) => slices === 1 ? 0 : spanMm * (slice / (slices - 1) - .5);
+export const playbackSeconds = (rate, speed, slices) => columns * slices * slowdown / (1000 * rate * speed);
 const k = nm => 2 * Math.PI * 1000 / nm; // radians per µm in air
 const deltaK = (k(minNm) - k(maxNm)) / pixels;
 // Each reflector contributes a round-trip phase of 2 k n z.
@@ -24,12 +28,15 @@ export const spectralPitch = size => (maxNm - minNm) / size;
 export const wavelength = (i, size) => minNm + (i + .5) * spectralPitch(size);
 export const depthLimit = size => size * depthStep / 2;
 const lambdaStep = spectralPitch(pixels);
-export const source = new Float64Array(pixels);
+function envelope(bandwidth) {
+  return Float64Array.from({ length: pixels }, (_, i) =>
+    gaussian(2 * Math.sqrt(Math.log(2)) * (wavelength(i, pixels) - centre) / bandwidth));
+}
+export const source = envelope(defaultBandwidth);
 const detectorGrid = new Float64Array(pixels);
 const uniformK = new Float64Array(pixels);
 for (let i = 0; i < pixels; i++) {
   const nm = wavelength(i, pixels);
-  source[i] = gaussian(2 * Math.sqrt(Math.log(2)) * (nm - centre) / bandwidth);
   detectorGrid[i] = (k(nm) - k(maxNm)) / deltaK - .5;
   uniformK[i] = (2 * Math.PI * 1000 / (k(maxNm) + (i + .5) * deltaK) - minNm) / lambdaStep - .5;
 }
@@ -55,18 +62,24 @@ const vessels = [-2.43, -1.75, -1.1, .86, 1.66, 2.29, 2.6];
 
 // Synthetic retinal section. Depth and layer widths are illustrative, in µm.
 // Random complex weights represent sub-resolution scattering phases.
-export function retina(column) {
+export function retina(column, y = 0) {
   const x = lateralMm(column);
-  const rand = random(column);
-  const next = random(column + 1);
+  // Fix speckle to tissue coordinates. The middle slice matches the 2D demo.
+  const seed = column + Math.round(y * 1000) * (columns + 1);
+  const rand = random(seed);
+  const next = random(seed + 1);
   const re = new Float64Array(pixels);
   const im = new Float64Array(pixels);
-  const pit = gaussian(x / .46);
-  const curve = 455 + 11 * x - 9 * x * x + 4 * Math.sin(3 * x) + 1.3 * Math.sin(18 * x);
-  const outer = curve - 87 - 34 * gaussian(x / .72);
+  const radius = Math.hypot(x, y);
+  const pit = gaussian(radius / .46);
+  const curve = 455 + 11 * x + 6 * y - 9 * radius * radius + 4 * Math.sin(3 * x) + 1.3 * Math.sin(18 * x);
+  const outer = curve - 87 - 34 * gaussian(radius / .72);
   const inner = 196 - 173 * pit + 14 * Math.sin(2 * x) + 13 * x;
   const surface = outer - inner;
-  const shadow = vessels.reduce((f, v, i) => f + gaussian((x - v) / (.028 + .012 * (i % 3))), 0);
+  const shadow = vessels.reduce((f, v, i) => {
+    const path = v + .16 * y * Math.cos(i) + .07 * Math.sin(y * (i + 1));
+    return f + gaussian((x - path) / (.028 + .012 * (i % 3)));
+  }, 0);
   for (let j = 0; j < rows; j++) {
     const z = j * depthStep;
     const d = z - curve;
@@ -81,7 +94,7 @@ export function retina(column) {
     } else if (z >= outer && d < 12) {
       weight = .65;
     } else if (d >= 12) {
-      const channels = Math.sin(d * .072 + 1.5 * Math.cos(x * 11)) + Math.cos(x * 32 + Math.sin(d * .09)) + .6 * Math.cos(x * 12 + d * .06);
+      const channels = Math.sin(d * .072 + 1.5 * Math.cos(x * 11 + y * 2)) + Math.cos(x * 32 - y * 5 + Math.sin(d * .09)) + .6 * Math.cos(x * 12 + d * .06);
       weight = (channels > .65 ? .48 : 3.1) * Math.exp(-d / 125);
     }
     weight += 6 * gaussian((z - surface) / 2.8) + 3.6 * gaussian((d + 60) / 2.3)
@@ -97,15 +110,15 @@ export function retina(column) {
 // In the weak-sample limit, retain the reference background and cross term.
 // The forward FFT evaluates the sum of the depth-dependent fringes on a
 // uniform k grid. Project it onto a line sensor calibrated in wavelength.
-export function expose(scatterers, rate, column) {
+export function expose(scatterers, rate, column, spectrum = source) {
   const re = scatterers.re.slice(), im = scatterers.im.slice();
   fftRadix2(re, im);
   const raw = new Float32Array(pixels);
   const rand = random(column + columns + 1);
   for (let i = 0; i < pixels; i++) {
-    const signal = source[i] * (1 + 2 * sample(re, detectorGrid[i]));
+    const signal = spectrum[i] * (1 + 2 * sample(re, detectorGrid[i]));
     // Normalised reference shot noise grows as exposure time falls.
-    const noise = (rand() + rand() + rand() - 1.5) * .018 * Math.sqrt(rate / 70 * source[i]);
+    const noise = (rand() + rand() + rand() - 1.5) * .018 * Math.sqrt(rate / 70 * spectrum[i]);
     raw[i] = Math.max(0, signal + noise);
   }
   return raw;
@@ -127,11 +140,13 @@ export function readSensor(field, size) {
   return raw;
 }
 
-export function sensor(size = maxPixels) {
+export function sensor(size = maxPixels, bandwidth = defaultBandwidth) {
   if (!Number.isInteger(size) || size < minPixels || size > maxPixels) {
     throw new RangeError("Sensor size must be an integer from 128 to 2048");
   }
-  return { size, reference: readSensor(source, size) };
+  if (!(bandwidth >= 10 && bandwidth <= 100)) throw new RangeError("SLD bandwidth must be 10–100 nm");
+  const spectrum = bandwidth === defaultBandwidth ? source : envelope(bandwidth);
+  return { size, bandwidth, spectrum, reference: readSensor(spectrum, size) };
 }
 
 export function reconstruct(raw, reference = sensor(raw.length).reference) {
@@ -157,22 +172,58 @@ function measure(field, rate, camera) {
   return { field, rate, raw, depth: reconstruct(raw, camera.reference) };
 }
 
-export function acquire(column, rate, camera = sensor()) {
-  return measure(expose(retina(column), rate, column), rate, camera);
+export function acquire(column, rate, camera = sensor(), y = 0) {
+  const seed = column + Math.round(y * 1000) * (columns + 1);
+  return measure(expose(retina(column, y), rate, seed, camera.spectrum), rate, camera);
 }
 
-export function changeSensor(scan, size) {
-  const camera = sensor(size);
-  const lines = scan.lines.map(line => measure(line.field, line.rate, camera));
-  return { camera, lines, position: scan.position };
+function sampleAt(scan, i, rate) {
+  const y = sliceMm(Math.floor(i / columns), scan.slices ?? 1);
+  return acquire(i % columns, rate, scan.camera, y);
 }
 
-// kHz is numerically equal to lines per ms. Retain fractional lines when
-// a speed change or a repaint falls between successive exposures.
-export function advance(scan, elapsedMs, rate) {
-  scan.position = Math.min(columns, scan.position + elapsedMs * rate / slowdown);
+// Volumes retain reconstructed depths and exposure times. Regenerate a
+// selected spectrum deterministically instead of keeping thousands of FFTs.
+function storeLine(scan, line) {
+  scan.lines.push(scan.slices > 1 ? { rate: line.rate, depth: line.depth } : line);
+}
+
+export function lineAt(scan, i) {
+  const line = scan.lines[i];
+  return line.raw ? line : sampleAt(scan, i, line.rate);
+}
+
+export function newScan(rate, camera = sensor(), slices = 1) {
+  const scan = { camera, slices, lines: [], position: 1 };
+  advance(scan, 0, rate);
+  return scan;
+}
+
+// Reuse the original exposure when only the pixel pitch changes. Regenerate
+// tissue at the same coordinates and line rate if the illumination changes.
+export function reprocess(scan, target, limit) {
+  for (let i = target.lines.length; i < Math.min(scan.lines.length, limit); i++) {
+    const line = scan.lines[i];
+    const sameSource = target.camera.bandwidth === scan.camera.bandwidth;
+    storeLine(target, sameSource && line.field
+      ? measure(line.field, line.rate, target.camera)
+      : sampleAt(target, i, line.rate));
+  }
+}
+
+export function changeSensor(scan, size, bandwidth = scan.camera.bandwidth) {
+  const target = { ...scan, camera: sensor(size, bandwidth), lines: [] };
+  reprocess(scan, target, scan.lines.length);
+  return target;
+}
+
+// kHz equals lines per ms. Playback changes the clock only. The absolute
+// line index carries fractional acquisition time across B-scan boundaries.
+export function advance(scan, elapsedMs, rate, speed = 1) {
+  const total = (scan.slices ?? 1) * columns;
+  scan.position = Math.min(total, scan.position + elapsedMs * rate * speed / slowdown);
   while (scan.lines.length < Math.floor(scan.position)) {
-    scan.lines.push(acquire(scan.lines.length, rate, scan.camera));
+    storeLine(scan, sampleAt(scan, scan.lines.length, rate));
   }
   return scan.lines.length;
 }

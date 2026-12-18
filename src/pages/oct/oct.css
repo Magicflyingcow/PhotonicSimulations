@@ -164,3 +164,53 @@
   .oct-sensor { padding: 10px 11px 12px; }
   .oct-sampling { font-size: .72rem; }
 }
+
+.oct-options, .oct-options label { display: flex; align-items: center; }
+.oct-options {
+  padding: 12px 18px;
+  margin-bottom: var(--gap);
+  background: var(--plot);
+  gap: 28px;
+  font-size: .92rem;
+}
+.oct-options .oct-switch { margin-right: auto; }
+.oct-options button { padding: 9px 18px; background: var(--paper); font-weight: 600; }
+.oct-options label { gap: 12px; }
+.oct-options select { color: var(--ink); background: white; padding: 8px 12px; border: 1px solid var(--line); font-weight: 600; cursor: pointer; }
+.oct-total {
+  height: 4px;
+  display: block;
+  width: 100%;
+  margin: calc(-1 * var(--gap)) 0 calc(var(--gap) - 4px);
+  accent-color: var(--teal);
+}
+.oct-total::-webkit-progress-bar { background: var(--line); }
+.oct-total::-webkit-progress-value { background: var(--teal); }
+.oct-volume {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: radial-gradient(ellipse at center, #1c3346, #0c1721 75%);
+  color: #d5dfe7;
+  flex: 1;
+}
+.oct-volume canvas { width: 100%; touch-action: none; cursor: grab; }
+.oct-volume canvas:active { cursor: grabbing; }
+.oct-volume .ftir-row { font-size: .82rem; padding: 0 18px 10px; }
+.oct-volume button { color: white; padding: 5px 0; text-decoration: underline; text-underline-offset: 3px; }
+.oct-slices { padding: 12px 20px; font-size: .95rem; }
+.oct-grid[aria-busy=true] .oct-volume, .oct-grid[aria-busy=true] .oct-image { opacity: .65; }
+@media (max-width: 850px) {
+  .oct-options { flex-wrap: wrap; gap: 12px; justify-content: space-between; padding: 12px; }
+  .oct-options label { gap: 6px; font-size: .84rem; }
+  .oct-options select { padding: 8px 5px; }
+  .oct-grid[data-volume=true] .oct-retina { order: 0; }
+  .oct-grid[data-volume=true] .oct-sensor { order: 0; border-bottom: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 690px) {
+  .oct-options .oct-switch { width: 100%; }
+  .oct-options button { flex: 1; padding-inline: 4px; }
+  .oct-options label { display: grid; flex: 1; }
+  .oct-slices { padding: 10px 12px; }
+}
+.oct-update { margin: calc(-1 * var(--gap)) 0 var(--gap); background: var(--plot); text-align: center; font-size: .83rem; padding-bottom: 10px; }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   acquire, advance, changeSensor, columns, depthStep, expose, lateralMm, maxNm, minNm, maxPixels,
+  lineAt, newScan, playbackSeconds, reprocess, sliceMm, volumeSlices,
   depthLimit, readSensor, reconstruct, resolutionUm, retina, rows, sensor, source, spectralPitch, wavelength,
 } from "../src/pages/oct/model.js";
 
@@ -11,7 +12,7 @@ test("the 2,048-pixel sensor sees a 50 nm FWHM source centred on 850 nm", () => 
   const peak = source.indexOf(Math.max(...source));
   assert.ok(Math.abs(wavelength(peak, maxPixels) - 850) < spacing);
   assert.ok(Math.abs(source.filter(v => v >= .5).length * spacing - 50) < spacing);
-  assert.ok(Math.abs(resolutionUm - 4.62) < .01);
+  assert.ok(Math.abs(resolutionUm(50) - 4.62) < .01);
   assert.ok(reconstruct(source).every(db => db <= -170));
 });
 
@@ -92,4 +93,64 @@ test("changing sensors preserves the scan position, exposures and subsequent acq
   assert.deepEqual(changeSensor(reduced, 2048).lines, scan.lines);
   assert.equal(advance(reduced, 5, 100), 5);
   assert.ok(reduced.lines.every(line => line.raw.length === 128 && line.depth.length === 64));
+});
+
+test("SLD width changes the source and the measured axial response at fixed centre", () => {
+  const re = new Float64Array(maxPixels), im = re.slice();
+  re[80] = .02;
+  let previousWidth = Infinity;
+  for (const bandwidth of [10, 30, 50, 100]) {
+    const camera = sensor(1024, bandwidth);
+    assert.equal(camera.spectrum[1023], camera.spectrum[1024]);
+    const fwhm = camera.reference.filter(v => v >= .5).length * spectralPitch(1024);
+    assert.ok(Math.abs(fwhm - bandwidth) <= spectralPitch(1024));
+    assert.ok(Math.abs(resolutionUm(bandwidth) * bandwidth - 231) < 1);
+    const field = expose({ re, im }, 0, 0, camera.spectrum);
+    const depth = reconstruct(readSensor(field, 1024), camera.reference);
+    const peak = Math.max(...depth);
+    const width = depth.filter(v => v > peak - 6).length;
+    assert.equal(depth.indexOf(peak), 80);
+    assert.ok(width < previousWidth);
+    previousWidth = width;
+  }
+  assert.throws(() => sensor(512, 0), RangeError);
+});
+
+test("playback speed scales elapsed time without changing exposure or signal", () => {
+  const fast = newScan(50), slow = newScan(50);
+  advance(fast, 10, 50, 16);
+  advance(slow, 640, 50, .25);
+  assert.equal(fast.lines.length, 9);
+  assert.deepEqual(fast, slow);
+  assert.equal(playbackSeconds(50, 16, volumeSlices), 10.88);
+});
+
+test("the raster advances across independent B-scans and the centre is the 2D section", () => {
+  const camera = sensor(512, 30);
+  const scan = newScan(70, camera, volumeSlices);
+  assert.equal(sliceMm(0, volumeSlices), -2);
+  assert.equal(sliceMm(16, volumeSlices), 2);
+  assert.equal(advance(scan, 320, 100, 16), columns + 1);
+  assert.notDeepEqual(scan.lines[0].depth, scan.lines[columns].depth);
+  assert.deepEqual(lineAt(scan, columns), acquire(0, 100, camera, -1.75));
+  assert.equal(scan.lines[0].raw, undefined);
+  assert.equal(sliceMm(8, volumeSlices), 0);
+  assert.deepEqual(acquire(256, 70, camera, sliceMm(8, volumeSlices)), acquire(256, 70, camera));
+  const target = { ...scan, camera: sensor(128, 80), lines: [] };
+  reprocess(scan, target, 5);
+  assert.equal(target.lines.length, 5);
+  reprocess(scan, target, 600);
+  assert.equal(target.lines.length, columns + 1);
+  assert.equal(target.lines[0].rate, 70);
+  assert.deepEqual(lineAt(target, columns), acquire(0, 100, target.camera, -1.75));
+  assert.equal(target.lines[columns].depth.length, 64);
+});
+
+test("bandwidth and sensor changes preserve acquisition rates and allow recovery", () => {
+  const scan = newScan(10, sensor(777));
+  advance(scan, 50, 120);
+  const narrow = changeSensor(scan, 777, 10);
+  assert.notDeepEqual(narrow.lines[0].depth, scan.lines[0].depth);
+  assert.deepEqual(narrow.lines[1], acquire(1, 120, sensor(777, 10)));
+  assert.deepEqual(changeSensor(narrow, 777, 50), scan);
 });
