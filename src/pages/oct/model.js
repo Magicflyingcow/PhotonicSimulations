@@ -1,0 +1,134 @@
+import { fftRadix2 } from "../../lib/fft.js";
+
+export const pixels = 2048;
+export const columns = 512;
+export const widthMm = 6;
+export const centre = 850;
+export const bandwidth = 50; // Gaussian intensity FWHM, nm
+export const minNm = 770, maxNm = 930;
+export const index = 1.38;
+export const resolutionUm = 2 * Math.log(2) / Math.PI * centre ** 2 / bandwidth / index / 1000;
+export const slowdown = 1000;
+const k = nm => 2 * Math.PI * 1000 / nm; // radians per µm in air
+const deltaK = (k(minNm) - k(maxNm)) / (pixels - 1);
+// Each reflector contributes a round-trip phase of 2 k n z.
+export const depthStep = Math.PI / (index * pixels * deltaK);
+export const rows = Math.round(800 / depthStep);
+export const lateralMm = column => widthMm * (column / (columns - 1) - .5);
+const gaussian = x => Math.exp(-x * x);
+
+const lambdaStep = (maxNm - minNm) / (pixels - 1);
+export const source = new Float64Array(pixels);
+const detectorGrid = new Float64Array(pixels);
+const uniformK = new Float64Array(pixels);
+for (let i = 0; i < pixels; i++) {
+  const nm = minNm + i * lambdaStep;
+  source[i] = gaussian(2 * Math.sqrt(Math.log(2)) * (nm - centre) / bandwidth);
+  detectorGrid[i] = (k(nm) - k(maxNm)) / deltaK;
+  uniformK[i] = (2 * Math.PI * 1000 / (k(maxNm) + i * deltaK) - minNm) / lambdaStep;
+}
+
+function sample(values, position) {
+  const x = Math.max(0, Math.min(pixels - 1, position));
+  const i = Math.min(pixels - 2, Math.floor(x));
+  return values[i] + (values[i + 1] - values[i]) * (x - i);
+}
+
+// Deterministic scatterers let a rescan compare line rates at the same location.
+function random(seed) {
+  let state = (Math.imul(seed + 1, 2654435761) ^ 0x67452301) >>> 0;
+  return () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return (state >>> 0) / 4294967296;
+  };
+}
+
+const vessels = [-2.43, -1.75, -1.1, .86, 1.66, 2.29, 2.6];
+
+// Synthetic retinal section. Depth and layer widths are illustrative, in µm.
+// Random complex weights represent sub-resolution scattering phases.
+export function retina(column) {
+  const x = lateralMm(column);
+  const rand = random(column);
+  const next = random(column + 1);
+  const re = new Float64Array(pixels);
+  const im = new Float64Array(pixels);
+  const pit = gaussian(x / .46);
+  const curve = 455 + 11 * x - 9 * x * x + 4 * Math.sin(3 * x) + 1.3 * Math.sin(18 * x);
+  const outer = curve - 87 - 34 * gaussian(x / .72);
+  const inner = 196 - 173 * pit + 14 * Math.sin(2 * x) + 13 * x;
+  const surface = outer - inner;
+  const shadow = vessels.reduce((f, v, i) => f + gaussian((x - v) / (.028 + .012 * (i % 3))), 0);
+  for (let j = 0; j < rows; j++) {
+    const z = j * depthStep;
+    const d = z - curve;
+    const layer = (z - surface) / inner;
+    let weight = 0;
+    if (layer >= 0 && layer < 1) {
+      // Alternating high and low backscatter from the inner retinal layers.
+      weight = layer < .15 ? 4.8 : layer < .32 ? 1.25 : layer < .55 ? 3.1
+        : layer < .85 ? 1.1 : 3.6;
+      weight *= 1 - .75 * pit;
+      weight += 5 * shadow * gaussian((layer - .12) / .07);
+    } else if (z >= outer && d < 12) {
+      weight = .65;
+    } else if (d >= 12) {
+      const channels = Math.sin(d * .072 + 1.5 * Math.cos(x * 11)) + Math.cos(x * 32 + Math.sin(d * .09)) + .6 * Math.cos(x * 12 + d * .06);
+      weight = (channels > .65 ? .48 : 3.1) * Math.exp(-d / 125);
+    }
+    weight += 6 * gaussian((z - surface) / 2.8) + 3.6 * gaussian((d + 60) / 2.3)
+      + 7 * gaussian((d + 42) / 5) + 4 * gaussian((d + 16) / 3.5) + 11 * gaussian(d / 7);
+    if (layer > .2) weight *= Math.exp(-1.6 * shadow);
+    const amplitude = .0013 * weight;
+    re[j] = amplitude * (rand() + next() - 1);
+    im[j] = amplitude * (rand() + next() - 1);
+  }
+  return { re, im };
+}
+
+// In the weak-sample limit, retain the reference background and cross term.
+// The forward FFT evaluates the sum of the depth-dependent fringes on a
+// uniform k grid. Project it onto a line sensor calibrated in wavelength.
+export function expose(scatterers, rate, column) {
+  const re = scatterers.re.slice(), im = scatterers.im.slice();
+  fftRadix2(re, im);
+  const raw = new Float32Array(pixels);
+  const rand = random(column + columns + 1);
+  for (let i = 0; i < pixels; i++) {
+    const signal = source[i] * (1 + 2 * sample(re, detectorGrid[i]));
+    // Normalised reference shot noise grows as exposure time falls.
+    const noise = (rand() + rand() + rand() - 1.5) * .018 * Math.sqrt(rate / 70 * source[i]);
+    raw[i] = Math.max(0, signal + noise);
+  }
+  return raw;
+}
+
+export function reconstruct(raw) {
+  const fringe = new Float64Array(pixels);
+  const re = new Float64Array(pixels), im = new Float64Array(pixels);
+  for (let i = 0; i < pixels; i++) fringe[i] = raw[i] - source[i];
+  for (let i = 0; i < pixels; i++) re[i] = sample(fringe, uniformK[i]);
+  fftRadix2(re, im);
+  const depth = new Float32Array(rows);
+  for (let i = 0; i < rows; i++) {
+    depth[i] = 20 * Math.log10(Math.max(1e-9, Math.hypot(re[i], im[i]) / pixels));
+  }
+  return depth;
+}
+
+export function acquire(column, rate) {
+  const raw = expose(retina(column), rate, column);
+  return { raw, depth: reconstruct(raw), rate };
+}
+
+// kHz is numerically equal to lines per ms. Retain fractional lines when
+// a speed change or a repaint falls between successive exposures.
+export function advance(scan, elapsedMs, rate) {
+  scan.position = Math.min(columns, scan.position + elapsedMs * rate / slowdown);
+  while (scan.lines.length < Math.floor(scan.position)) {
+    scan.lines.push(acquire(scan.lines.length, rate));
+  }
+  return scan.lines.length;
+}

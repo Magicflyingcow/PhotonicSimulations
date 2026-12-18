@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { createHashRouter, RouterProvider } from "react-router-dom";
+import RetinalOct from "./pages/RetinalOct.jsx";
 import IndexPage from "./pages/Index.jsx";
 import FtirSimulator from "./pages/FtirSimulator.jsx";
 import FourierConcepts from "./pages/FourierConcepts.jsx";
@@ -20,6 +21,10 @@ const router = createHashRouter([
   {
     path: "/",
     element: <IndexPage />,
+  },
+  {
+    path: "/oct",
+    element: <RetinalOct />,
   },
   {
     path: "/ftir",
