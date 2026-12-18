@@ -1,6 +1,8 @@
 import { fftRadix2 } from "../../lib/fft.js";
 
-export const pixels = 2048;
+export const minPixels = 128, maxPixels = 2048;
+// The optical field and FFT use the finest grid, independent of the camera.
+const pixels = maxPixels;
 export const columns = 512;
 export const widthMm = 6;
 export const centre = 850;
@@ -10,27 +12,31 @@ export const index = 1.38;
 export const resolutionUm = 2 * Math.log(2) / Math.PI * centre ** 2 / bandwidth / index / 1000;
 export const slowdown = 1000;
 const k = nm => 2 * Math.PI * 1000 / nm; // radians per µm in air
-const deltaK = (k(minNm) - k(maxNm)) / (pixels - 1);
+const deltaK = (k(minNm) - k(maxNm)) / pixels;
 // Each reflector contributes a round-trip phase of 2 k n z.
 export const depthStep = Math.PI / (index * pixels * deltaK);
 export const rows = Math.round(800 / depthStep);
 export const lateralMm = column => widthMm * (column / (columns - 1) - .5);
 const gaussian = x => Math.exp(-x * x);
 
-const lambdaStep = (maxNm - minNm) / (pixels - 1);
+// Every line sensor spans the same wavelength interval over its active length.
+export const spectralPitch = size => (maxNm - minNm) / size;
+export const wavelength = (i, size) => minNm + (i + .5) * spectralPitch(size);
+export const depthLimit = size => size * depthStep / 2;
+const lambdaStep = spectralPitch(pixels);
 export const source = new Float64Array(pixels);
 const detectorGrid = new Float64Array(pixels);
 const uniformK = new Float64Array(pixels);
 for (let i = 0; i < pixels; i++) {
-  const nm = minNm + i * lambdaStep;
+  const nm = wavelength(i, pixels);
   source[i] = gaussian(2 * Math.sqrt(Math.log(2)) * (nm - centre) / bandwidth);
-  detectorGrid[i] = (k(nm) - k(maxNm)) / deltaK;
-  uniformK[i] = (2 * Math.PI * 1000 / (k(maxNm) + i * deltaK) - minNm) / lambdaStep;
+  detectorGrid[i] = (k(nm) - k(maxNm)) / deltaK - .5;
+  uniformK[i] = (2 * Math.PI * 1000 / (k(maxNm) + (i + .5) * deltaK) - minNm) / lambdaStep - .5;
 }
 
 function sample(values, position) {
-  const x = Math.max(0, Math.min(pixels - 1, position));
-  const i = Math.min(pixels - 2, Math.floor(x));
+  const x = Math.max(0, Math.min(values.length - 1, position));
+  const i = Math.min(values.length - 2, Math.floor(x));
   return values[i] + (values[i + 1] - values[i]) * (x - i);
 }
 
@@ -105,22 +111,60 @@ export function expose(scatterers, rate, column) {
   return raw;
 }
 
-export function reconstruct(raw) {
-  const fringe = new Float64Array(pixels);
+// Integrate over the width of each pixel, including fractional overlaps for
+// non-divisors of 2048. Normalise by width to keep intensity units comparable.
+export function readSensor(field, size) {
+  if (size === pixels) return field;
+  const raw = new Float64Array(size);
+  const width = pixels / size;
+  for (let i = 0; i < size; i++) {
+    const left = i * width, right = Math.min(pixels, (i + 1) * width);
+    for (let j = Math.floor(left); j < right; j++) {
+      raw[i] += field[j] * (Math.min(j + 1, right) - Math.max(j, left));
+    }
+    raw[i] /= width;
+  }
+  return raw;
+}
+
+export function sensor(size = maxPixels) {
+  if (!Number.isInteger(size) || size < minPixels || size > maxPixels) {
+    throw new RangeError("Sensor size must be an integer from 128 to 2048");
+  }
+  return { size, reference: readSensor(source, size) };
+}
+
+export function reconstruct(raw, reference = sensor(raw.length).reference) {
+  const fringe = new Float64Array(raw.length);
   const re = new Float64Array(pixels), im = new Float64Array(pixels);
-  for (let i = 0; i < pixels; i++) fringe[i] = raw[i] - source[i];
-  for (let i = 0; i < pixels; i++) re[i] = sample(fringe, uniformK[i]);
+  for (let i = 0; i < raw.length; i++) fringe[i] = raw[i] - reference[i];
+  // Resample the pixel centres to the common k grid. Interpolation cannot
+  // recover frequencies above the native Nyquist limit of the camera.
+  for (let i = 0; i < pixels; i++) {
+    re[i] = sample(fringe, (uniformK[i] + .5) * raw.length / pixels - .5);
+  }
   fftRadix2(re, im);
-  const depth = new Float32Array(rows);
-  for (let i = 0; i < rows; i++) {
+  const depth = new Float32Array(Math.min(rows, Math.ceil(raw.length / 2)));
+  for (let i = 0; i < depth.length; i++) {
     depth[i] = 20 * Math.log10(Math.max(1e-9, Math.hypot(re[i], im[i]) / pixels));
   }
   return depth;
 }
 
-export function acquire(column, rate) {
-  const raw = expose(retina(column), rate, column);
-  return { raw, depth: reconstruct(raw), rate };
+// Keep the original exposure for like-for-like comparisons at any pixel count.
+function measure(field, rate, camera) {
+  const raw = readSensor(field, camera.size);
+  return { field, rate, raw, depth: reconstruct(raw, camera.reference) };
+}
+
+export function acquire(column, rate, camera = sensor()) {
+  return measure(expose(retina(column), rate, column), rate, camera);
+}
+
+export function changeSensor(scan, size) {
+  const camera = sensor(size);
+  const lines = scan.lines.map(line => measure(line.field, line.rate, camera));
+  return { camera, lines, position: scan.position };
 }
 
 // kHz is numerically equal to lines per ms. Retain fractional lines when
@@ -128,7 +172,7 @@ export function acquire(column, rate) {
 export function advance(scan, elapsedMs, rate) {
   scan.position = Math.min(columns, scan.position + elapsedMs * rate / slowdown);
   while (scan.lines.length < Math.floor(scan.position)) {
-    scan.lines.push(acquire(scan.lines.length, rate));
+    scan.lines.push(acquire(scan.lines.length, rate, scan.camera));
   }
   return scan.lines.length;
 }
