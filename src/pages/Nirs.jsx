@@ -4,6 +4,7 @@ import SiteHeader from "./library/SiteHeader";
 import { Icon } from "./ftir/InstrumentHeader";
 import { channels, duration, experiment, indexAt, phaseAt, phases } from "./nirs/model";
 import { minSeparation, maxSeparation } from "./nirs/diffusion";
+import { defaultIntegration, integrationTimes } from "./nirs/receiver";
 import { Tissue } from "./nirs/Tissue";
 import { Signals, Trend } from "./nirs/Plots";
 import "./nirs/nirs.css";
@@ -95,7 +96,7 @@ function Probe({ sample, separation }) {
   );
 }
 
-function Settings({ effort, setEffort, rate, setRate, noise, setNoise }) {
+function Settings({ effort, setEffort, rate, setRate, integrationMs, setIntegrationMs }) {
   return (
     <div className="nir-settings">
       <label className="ftir-range" style={{ "--progress": effort + "%" }}>
@@ -108,16 +109,17 @@ function Settings({ effort, setEffort, rate, setRate, noise, setNoise }) {
         <input type="range" aria-label="Resting heart rate" min="50" max="100" step="1" value={rate}
           onChange={e => setRate(e.target.valueAsNumber)} />
       </label>
-      <label>Detector noise
-        <select value={noise} onChange={e => setNoise(Number(e.target.value))}>
-          <option value="0">Off</option><option value="0.0008">Low</option><option value="0.004">High</option>
+      <label>Integration per LED
+        <select value={integrationMs} onChange={e => setIntegrationMs(Number(e.target.value))}>
+          {integrationTimes.map(ms => <option key={ms} value={ms}>{ms} ms</option>)}
+          <option value="0">Noise off</option>
         </select>
       </label>
     </div>
   );
 }
 
-function Notes({ reflective }) {
+function Notes({ reflective, detector }) {
   return (
     <details className="ftir-notes">
       <summary>How light reveals oxygenation and heart rate</summary>
@@ -134,7 +136,10 @@ function Notes({ reflective }) {
       ) : (
         <p>For a 14 mm section with a pathlength factor of 3.6, the model converts current to absorbance using −log₁₀(I / I₀). Here I₀ includes the known background losses and detector response.</p>
       )}
-      <p>A least-squares fit to all three channels gives HbO₂ and HHb. Tissue saturation is 100 × HbO₂ / (HbO₂ + HHb).</p>
+      <p>Each LED has its own integration window within a 10 ms frame. Longer integration reduces noise. The photodiode model combines shot noise from the signal and 30 pA of dark current, thermal noise from a 1 GΩ shunt and the feedback resistor at 25 °C, and 3 fA/√Hz of amplifier noise. The mean dark offset is removed. Weak readings can fall below zero.</p>
+      <p>Feedback resistance is fixed per recording at {detector.feedback < 1e6 ? "330 kΩ" : detector.feedback / 1e6 + " MΩ"}. It changes with probe geometry to accommodate the signal range. {detector.bandwidth > 0 ? `The noise bandwidth is ${detector.bandwidth} Hz, half the reciprocal of integration time.` : "Detector noise is disabled."} DC SNR compares the one-second mean photocurrent with the predicted RMS noise of one reading. The pulse is only a fraction of that mean.</p>
+      <p>These are illustrative receiver specifications. The simulation excludes ambient light, motion, drift and digitisation. <a href="https://hub.hamamatsu.com/us/en/technical-notes/detector-selection/guide-to-detector-selection.html">Photodiode noise reference</a></p>
+      <p>We average the last 100 ms of current before estimating concentrations. A least-squares fit to all three channels gives HbO₂ and HHb. Tissue saturation is 100 × HbO₂ / (HbO₂ + HHb).</p>
       <p>Each pulse adds arterial blood and briefly reduces detected light. Pulse mode shows the percentage change from a trailing one-second mean. Markers identify peaks in the recovered total haemoglobin. Heart rate is 60 divided by the mean of the last three beat intervals in seconds. Eight seconds of simulated rest initialise the signals.</p>
       <p>The model assumes 1 mW per LED and 100 aligned samples per second per channel. It simplifies scattering, omits myoglobin and uses illustrative physiology. This calibrated tissue estimate is distinct from arterial SpO₂. For education only.</p>
       <p><a href="https://omlc.org/spectra/hemoglobin/summary.html">Haemoglobin spectra</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7739319/">Muscle NIRS</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11860420/">Handgrip responses</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7146569/">Optical pulse detection</a></p>
@@ -148,12 +153,12 @@ export default function Nirs() {
   const [speed, setSpeed] = useState(1);
   const [effort, setEffort] = useState(70);
   const [rate, setRate] = useState(72);
-  const [noise, setNoise] = useState(.0008);
+  const [integrationMs, setIntegrationMs] = useState(defaultIntegration);
   const [mode, setMode] = useState("Current");
   const [reflective, setReflective] = useState(false);
   const [separation, setSeparation] = useState(25);
   const distance = reflective ? separation : null;
-  const data = useMemo(() => experiment(effort, rate, noise, distance), [effort, rate, noise, distance]);
+  const data = useMemo(() => experiment(effort, rate, integrationMs, distance), [effort, rate, integrationMs, distance]);
   const complete = time >= duration;
   const index = indexAt(time);
   useEffect(() => { window.scrollTo(0, 0); }, []);
@@ -204,8 +209,8 @@ export default function Nirs() {
             <Trend data={data} index={index} metric="saturation" seek={seek} />
             <Trend data={data} index={index} metric="bpm" seek={seek} />
           </div>
-          <Settings {...{ effort, setEffort, rate, setRate, noise, setNoise }} />
-          <Notes reflective={reflective} />
+          <Settings {...{ effort, setEffort, rate, setRate, integrationMs, setIntegrationMs }} />
+          <Notes reflective={reflective} detector={data.detector} />
         </main>
       </div>
     </div>

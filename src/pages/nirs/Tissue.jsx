@@ -153,7 +153,7 @@ function Reflectance({ separation, focus, current, time }) {
       <text x={to + 9} y="60">Photodiode</text>
       {paths.map((bundle, i) => {
         const colour = inks[i];
-        const bright = Math.max(.28, Math.min(1, (Math.log10(current[i]) + 7) / 6));
+        const bright = Math.max(.28, Math.min(1, (Math.log10(Math.max(1e-12, current[i])) + 7) / 6));
         return (
           <g key={colour} opacity={focus === -1 || focus === i ? 1 : .06} stroke={colour} fill="none" strokeLinejoin="round">
             {bundle.map((d, j) => <path key={j} d={d} strokeWidth={j === 2 ? 30 : 6} opacity=".14" />)}
