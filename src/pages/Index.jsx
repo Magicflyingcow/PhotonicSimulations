@@ -8,6 +8,7 @@ const simulations = [
   { title: "PMT Oscilloscope", topic: "Detection", path: "/pmt", keywords: "photomultiplier pulse comparator" },
   { title: "Medical Imaging", topic: "Imaging", path: "/medical-imaging", keywords: "PET SPECT X-ray CT coincidence" },
   { title: "Retinal OCT", topic: "Imaging", path: "/oct", keywords: "spectral-domain swept-source swept source laser 1050 nm balanced detector optical coherence tomography retina eye ophthalmology SLD 850 nm spectrometer linear sensor A-scan B-scan" },
+  { title: "NIRS Tissue Oximetry", topic: "Imaging", path: "/nirs", keywords: "near infrared spectroscopy blood tissue oxygenation haemoglobin hemoglobin pulse heart rate PPG photodiode LED handgrip" },
   { title: "LCOS-SLM Playground", topic: "Optics", path: "/lcos-slm", keywords: "phase mask spatial light modulator diffraction" },
   { title: "Photon Counting SNR", topic: "Detection", path: "/pmt-photon-counting", keywords: "PMT module chemiluminescence signal noise" },
   { title: "Detector Comparison", topic: "Detection", path: "/detector-comparison", keywords: "reflectance lab laser scanning imaging detectors surface retina SLO chemiluminescence immunoassay CLIA PMT APD SPAD SiPM" },
