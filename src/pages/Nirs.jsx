@@ -3,9 +3,32 @@ import { Link } from "react-router-dom";
 import SiteHeader from "./library/SiteHeader";
 import { Icon } from "./ftir/InstrumentHeader";
 import { channels, duration, experiment, indexAt, phaseAt, phases } from "./nirs/model";
+import { minSeparation, maxSeparation } from "./nirs/diffusion";
 import { Tissue } from "./nirs/Tissue";
 import { Signals, Trend } from "./nirs/Plots";
 import "./nirs/nirs.css";
+
+function Geometry({ probe, setReflective, setSeparation, average }) {
+  return (
+    <div className="nir-geometry">
+      <div role="group" aria-label="Probe geometry" className="nir-switch">
+        <button aria-pressed={!probe} onClick={() => setReflective(false)}>Transmission</button>
+        <button aria-pressed={!!probe} onClick={() => setReflective(true)}>Diffuse reflectance</button>
+      </div>
+      {probe ? (
+        <>
+          <label className="ftir-range" style={{ "--progress": (probe.separation - minSeparation) / (maxSeparation - minSeparation) * 100 + "%" }}>
+            Source–detector separation <span className="ftir-value">{probe.separation} mm</span>
+            <input type="range" aria-label="Source–detector separation" aria-valuetext={probe.separation + " mm"}
+              min={minSeparation} max={maxSeparation} step="1" value={probe.separation}
+              onChange={e => setSeparation(e.target.valueAsNumber)} />
+          </label>
+          <span>Effective path at 800 nm <b className="nir-value">{probe.pathLength(average[1], 1).toFixed(0)} mm</b></span>
+        </>
+      ) : <span>Opposite sides · 14 mm of tissue</span>}
+    </div>
+  );
+}
 
 function Protocol({ time, speed, setSpeed, seek }) {
   return (
@@ -26,29 +49,33 @@ function Protocol({ time, speed, setSpeed, seek }) {
   );
 }
 
-function Probe({ sample }) {
+function Probe({ sample, separation }) {
+  const title = separation ? "Forearm cross-section" : "Hand cross-section";
+  const description = separation
+    ? `Three co-packaged LEDs and a silicon photodiode sit ${separation} mm apart on the same side of the forearm. Light scatters through tissue back to the detector.`
+    : "Three LED dies in one package transmit light through skin, fat, vessels and hand muscle to a silicon photodiode on the opposite side.";
   const [focus, setFocus] = useState(-1);
   const [large, setLarge] = useState(false);
   const dialog = useRef(null);
   const drawing = (
-    <svg viewBox="0 0 620 424" role="img" aria-label="Three LED dies in one package transmit light through skin, fat, vessels and hand muscle to a silicon photodiode on the opposite side.">
-      <Tissue sample={sample} time={sample.t} focus={focus} />
+    <svg viewBox="0 0 620 424" role="img" aria-label={description}>
+      <Tissue sample={sample} time={sample.t} focus={focus} separation={separation} />
     </svg>
   );
   return (
     <section className="ftir-panel nir-probe">
       <div className="nir-head ftir-row">
-        <h2>Hand cross-section</h2>
-        <span className="ftir-row">Thumb web
+        <h2>{title}</h2>
+        <span className="ftir-row">{!separation && "Thumb web"}
           <button aria-label="Enlarge cross-section" onClick={() => { setLarge(true); dialog.current.showModal(); }}>
             <Icon><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></Icon>
           </button>
         </span>
       </div>
       <div className="nir-diagram">{drawing}</div>
-      <dialog className="nir-large" aria-label="Hand cross-section" ref={dialog} onClose={() => setLarge(false)}>
+      <dialog className="nir-large" aria-label={title} ref={dialog} onClose={() => setLarge(false)}>
         <div className="ftir-row nir-head">
-          <h2>Hand cross-section</h2>
+          <h2>{title}</h2>
           <button onClick={() => dialog.current.close()}>Close</button>
         </div>
         <div>{large && drawing}</div>
@@ -90,16 +117,26 @@ function Settings({ effort, setEffort, rate, setRate, noise, setNoise }) {
   );
 }
 
-function Notes() {
+function Notes({ reflective }) {
   return (
     <details className="ftir-notes">
       <summary>How light reveals oxygenation and heart rate</summary>
       <p>This synthetic handgrip starts with 12 seconds of rest, followed by 24 seconds of muscle contraction and 24 seconds of recovery. The shaded band marks the grip. Trend shows each channel’s one-second mean across the full exercise. Select a phase or drag either trend to inspect a moment.</p>
-      <p>Near-infrared spectroscopy (NIRS) measures wavelength-dependent absorption. The three LEDs fire in turn. One photodiode records the transmitted light. The colours distinguish invisible wavelengths, and the drawn paths represent scattered light.</p>
+      <p>Near-infrared spectroscopy (NIRS) measures wavelength-dependent absorption. The three LEDs fire in turn. One photodiode records {reflective ? "light scattered back to the same surface" : "the transmitted light"}. The colours distinguish invisible wavelengths, and the drawn paths represent scattered light.</p>
       <p>Deoxygenated haemoglobin (HHb) absorbs more strongly at 760 nm. Oxygenated haemoglobin (HbO₂) absorbs more strongly at 850 nm. Both absorb similarly near 800 nm. During a grip, oxygen extraction tends to reduce the 760 nm signal and increase the 850 nm signal.</p>
-      <p>For each wavelength, the model converts current to absorbance using −log₁₀(I / I₀). A least-squares fit to all three channels gives HbO₂ and HHb. Tissue saturation is 100 × HbO₂ / (HbO₂ + HHb). Here I₀ includes the known background losses and detector response.</p>
-      <p>Each pulse adds arterial blood and briefly reduces transmission. Pulse mode shows the percentage change from a trailing one-second mean. Markers identify peaks in the recovered total haemoglobin. Heart rate is 60 divided by the mean of the last three beat intervals in seconds. Eight seconds of simulated rest initialise the signals.</p>
-      <p>The model assumes a 14 mm soft-tissue section, a pathlength factor of 3.6, 1 mW per LED and 100 aligned samples per second per channel. It simplifies scattering, omits myoglobin and uses illustrative physiology. This calibrated tissue estimate is distinct from arterial SpO₂. For education only.</p>
+      {reflective ? (
+        <>
+          <p>Wider spacing favours longer, deeper paths but fewer photons reach the detector. The arcs illustrate this spread. The effective path is the sensitivity of the log signal to absorption (−∂ ln R / ∂μₐ), evaluated at the one-second mean current. It measures travel through tissue, not depth.</p>
+          <p>A diffusion dipole models the forearm as a homogeneous half-space with a matched boundary. We assume reduced scattering μₛ′ = (λ / 800 nm)<sup>−1.2</sup> mm⁻¹, background absorption of 0.002 mm⁻¹ and a 4 mm² detector. The centre-to-centre spacing applies to all three LEDs.</p>
+          <p>We invert the diffuse return at each wavelength using the selected spacing and known scattering, background and detector response. A single spacing cannot determine all these quantities independently. With noise off, adjusting spacing changes the current while preserving the recovered oxygenation.</p>
+          <p><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6757447/">Diffuse reflectance model (Appendix B)</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3862167/">Optical pathlength</a></p>
+        </>
+      ) : (
+        <p>For a 14 mm section with a pathlength factor of 3.6, the model converts current to absorbance using −log₁₀(I / I₀). Here I₀ includes the known background losses and detector response.</p>
+      )}
+      <p>A least-squares fit to all three channels gives HbO₂ and HHb. Tissue saturation is 100 × HbO₂ / (HbO₂ + HHb).</p>
+      <p>Each pulse adds arterial blood and briefly reduces detected light. Pulse mode shows the percentage change from a trailing one-second mean. Markers identify peaks in the recovered total haemoglobin. Heart rate is 60 divided by the mean of the last three beat intervals in seconds. Eight seconds of simulated rest initialise the signals.</p>
+      <p>The model assumes 1 mW per LED and 100 aligned samples per second per channel. It simplifies scattering, omits myoglobin and uses illustrative physiology. This calibrated tissue estimate is distinct from arterial SpO₂. For education only.</p>
       <p><a href="https://omlc.org/spectra/hemoglobin/summary.html">Haemoglobin spectra</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7739319/">Muscle NIRS</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11860420/">Handgrip responses</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7146569/">Optical pulse detection</a></p>
     </details>
   );
@@ -113,7 +150,10 @@ export default function Nirs() {
   const [rate, setRate] = useState(72);
   const [noise, setNoise] = useState(.0008);
   const [mode, setMode] = useState("Current");
-  const data = useMemo(() => experiment(effort, rate, noise), [effort, rate, noise]);
+  const [reflective, setReflective] = useState(false);
+  const [separation, setSeparation] = useState(25);
+  const distance = reflective ? separation : null;
+  const data = useMemo(() => experiment(effort, rate, noise, distance), [effort, rate, noise, distance]);
   const complete = time >= duration;
   const index = indexAt(time);
   useEffect(() => { window.scrollTo(0, 0); }, []);
@@ -155,15 +195,17 @@ export default function Nirs() {
               <button onClick={() => seek(0)}><Icon><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" /></Icon>Reset</button>
             </div>
           </div>
+          <Geometry probe={data.probe} average={data.result[index].average}
+            setReflective={setReflective} setSeparation={setSeparation} />
           <Protocol time={time} seek={seek} speed={speed} setSpeed={setSpeed} />
           <div className="nir-grid">
-            <Probe sample={data.samples[index]} />
+            <Probe sample={data.samples[index]} separation={distance} />
             <Signals data={data} index={index} mode={mode} setMode={setMode} />
             <Trend data={data} index={index} metric="saturation" seek={seek} />
             <Trend data={data} index={index} metric="bpm" seek={seek} />
           </div>
           <Settings {...{ effort, setEffort, rate, setRate, noise, setNoise }} />
-          <Notes />
+          <Notes reflective={reflective} />
         </main>
       </div>
     </div>

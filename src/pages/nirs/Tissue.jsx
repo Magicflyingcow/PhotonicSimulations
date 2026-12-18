@@ -1,4 +1,4 @@
-import React, { memo, useId } from "react";
+import React, { memo, useId, useMemo } from "react";
 import { channels } from "./model";
 
 const inks = ["#f82579", "#366bff", "#00b99f"];
@@ -6,11 +6,12 @@ const anatomy = "M122 110Q164 100 220 100H390Q443 99 498 110V309Q461 320 390 320
 const artery = "M112 255C183 240 198 262 254 232S331 177 398 192S456 235 517 221";
 const vein = "M105 186C156 162 219 175 248 194S281 253 348 253S431 264 518 283";
 
-const Layers = memo(function Layers({ id }) {
+const Layers = memo(function Layers({ id, separation }) {
+  const outline = separation ? "M122 100H498V255H122Z" : anatomy;
   return (
     <g>
       <defs>
-        <clipPath id={id + "tissue"}><path d={anatomy} /></clipPath>
+        <clipPath id={id + "tissue"}><path d={outline} /></clipPath>
         <linearGradient id={id + "skin"} x2="0" y2="1">
           <stop stopColor="#b35e45" /><stop offset=".035" stopColor="#edaf86" />
           <stop offset=".15" stopColor="#fcd0a0" /><stop offset=".83" stopColor="#f6b38b" />
@@ -34,7 +35,7 @@ const Layers = memo(function Layers({ id }) {
           <stop offset=".48" stopColor="#c1cfdb"/><stop offset="1" stopColor="#637989"/>
         </linearGradient>
       </defs>
-      <path d={anatomy} fill={`url(#${id}skin)`} stroke="#b8785d" strokeWidth="1.5" />
+      <path d={outline} fill={`url(#${id}skin)`} stroke="#b8785d" strokeWidth="1.5" />
       <g clipPath={`url(#${id}tissue)`}>
         <path d="M110 135Q152 121 192 127T281 124T374 126T433 125T520 136V287Q441 300 411 293T315 296T216 294T109 288Z"
           fill={`url(#${id}fat)`} stroke="#d88058" strokeWidth="2" />
@@ -67,27 +68,33 @@ const Layers = memo(function Layers({ id }) {
   );
 });
 
-const Probe = memo(function Probe({ id, focus }) {
+const Probe = memo(function Probe({ id, focus, separation }) {
   return (
     <g>
-      <path d="M205 51V39H415V51M205 365v13H415v-13" fill="#344958" stroke="#1a354a" />
-      <path d="M220 42H400M220 373H400" stroke="#c6d1d9" strokeWidth="3" strokeDasharray="5 7" />
-      <rect x="216" y="49" width="188" height="49" rx="6" fill={`url(#${id}shell)`} stroke="#2e4657" />
-      <rect x="226" y="57" width="168" height="35" rx="4" fill="#203544" />
-      {inks.map((ink, i) => (
-        <g key={ink} transform={`translate(${258 + i * 52} 74)`} opacity={focus === -1 || focus === i ? 1 : .28}>
-          <rect x="-20" y="-12" width="40" height="24" rx="2" fill="#ffe1a4" />
-          <rect x="-15" y="-10" width="30" height="20" rx="1" fill={ink} />
-          <path d="M-12-7H12M-12-3H12M-12 1H12M-12 5H12" stroke="white" opacity=".45" />
-          <path d="M-18 0Q-10-16 0 0" fill="none" stroke="#fff" strokeWidth="1.5" />
-          <ellipse cy="18" rx="17" ry="7" fill={ink} stroke="#d6ebee" />
-        </g>
-      ))}
-      <rect x="221" y="322" width="178" height="44" rx="5" fill={`url(#${id}shell)`} stroke="#40566a" />
-      <rect x="237" y="327" width="146" height="30" rx="2" fill="#1b2c41"/>
-      <rect x="246" y="331" width="128" height="20" fill="#345879" stroke="#82b0cd" />
-      <path d="M254 332v18m10 0v-18m10 0v18m10 0v-18m10 0v18m10 0v-18m10 0v18m10 0v-18m10 0v18m10 0v-18m10 0v18m10 0v-18" stroke="#93bdd0" />
-      <path d="M237 352H383" stroke="#ecc46a" strokeWidth="3" />
+      <g transform={separation ? `translate(${310 - separation * 5} 112) scale(.4 .7) translate(-310 -100)` : undefined}>
+        <path d="M205 51V39H415V51" fill="#344958" stroke="#1a354a" />
+        <path d="M220 42H400" stroke="#c6d1d9" strokeWidth="3" strokeDasharray="5 7" />
+        <rect x="216" y="49" width="188" height="49" rx="6" fill={`url(#${id}shell)`} stroke="#2e4657" />
+        <rect x="226" y="57" width="168" height="35" rx="4" fill="#203544" />
+        {inks.map((ink, i) => (
+          <g key={ink} transform={`translate(${258 + i * 52} 74)`} opacity={focus === -1 || focus === i ? 1 : .28}>
+            <rect x="-20" y="-12" width="40" height="24" rx="2" fill="#ffe1a4" />
+            <rect x="-15" y="-10" width="30" height="20" rx="1" fill={ink} />
+            <path d="M-12-7H12M-12-3H12M-12 1H12M-12 5H12" stroke="white" opacity=".45" />
+            <path d="M-18 0Q-10-16 0 0" fill="none" stroke="#fff" strokeWidth="1.5" />
+            <ellipse cy="18" rx="17" ry="7" fill={ink} stroke="#d6ebee" />
+          </g>
+        ))}
+      </g>
+      <g transform={separation ? `translate(${310 + separation * 5} 112) scale(.4 -.7) translate(-310 -320)` : undefined}>
+        <path d="M205 365v13H415v-13" fill="#344958" stroke="#1a354a" />
+        <path d="M220 373H400" stroke="#c6d1d9" strokeWidth="3" strokeDasharray="5 7" />
+        <rect x="221" y="322" width="178" height="44" rx="5" fill={`url(#${id}shell)`} stroke="#40566a" />
+        <rect x="237" y="327" width="146" height="30" rx="2" fill="#1b2c41"/>
+        <rect x="246" y="331" width="128" height="20" fill="#345879" stroke="#82b0cd" />
+        <path d="M254 332v18m10 0v-18m10 0v18m10 0v-18m10 0v18m10 0v-18m10 0v18m10 0v-18m10 0v18m10 0v-18m10 0v18m10 0v-18" stroke="#93bdd0" />
+        <path d="M237 352H383" stroke="#ecc46a" strokeWidth="3" />
+      </g>
     </g>
   );
 });
@@ -110,23 +117,95 @@ function Beams({ focus, current, time }) {
   });
 }
 
-export function Tissue({ time, sample, focus = -1, compact = false }) {
+// The arcs show a spread of possible scattered returns, not ray-traced
+// trajectories. Package positions use the same 10 SVG units/mm as the ruler.
+function scatteredPath(distance, channel, spread) {
+  const from = 310 - distance / 2 + (channel - 1) * 20;
+  const to = 310 + distance / 2 + (channel - 1) * 12;
+  const depth = distance * (.38 - .066 * channel + .07 * spread);
+  const points = [];
+  for (let n = 0; n <= 36; n++) {
+    const angle = n * Math.PI / 36;
+    const envelope = Math.sin(angle);
+    const wiggle = Math.min(6, distance * .035) * envelope;
+    const seed = 5 * n + 18 * channel + spread * 3;
+    const x = from + (to - from) * (1 - Math.cos(angle)) / 2 + wiggle * Math.sin(seed * 7);
+    const y = 109 + depth * envelope + wiggle * Math.cos(seed * 1.7);
+    points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+  }
+  return "M" + points.join("L");
+}
+
+function Reflectance({ separation, focus, current, time }) {
+  const distance = separation * 10;
+  const from = 310 - distance / 2, to = 310 + distance / 2;
+  const paths = useMemo(() => inks.map((_, i) =>
+    [-2, -1, 0, 1, 2].map(j => scatteredPath(distance, i, j))), [distance]);
+  return (
+    <g fill="#31485c" fontSize="15">
+      <g stroke="#52677a" strokeWidth="1.3" fill="none">
+        <path d={`M${from} 59V20M${to} 59V20M${from} 29H${to}`} />
+        <path d={`M${from + 7} 25l-7 4 7 4M${to - 7} 25l7 4-7 4`} />
+      </g>
+      <rect x="275" y="14" width="70" height="28" fill="var(--plot)" />
+      <text textAnchor="middle" x="310" y="34" fontWeight="600">{separation} mm</text>
+      <text textAnchor="end" x={from - 9} y="60">LEDs</text>
+      <text x={to + 9} y="60">Photodiode</text>
+      {paths.map((bundle, i) => {
+        const colour = inks[i];
+        const bright = Math.max(.28, Math.min(1, (Math.log10(current[i]) + 7) / 6));
+        return (
+          <g key={colour} opacity={focus === -1 || focus === i ? 1 : .06} stroke={colour} fill="none" strokeLinejoin="round">
+            {bundle.map((d, j) => <path key={j} d={d} strokeWidth={j === 2 ? 30 : 6} opacity=".14" />)}
+            <path d={bundle[2]} strokeWidth="5" />
+            <path d={bundle[2]} stroke="white" strokeWidth="3" strokeLinecap="round" strokeDasharray="3 21"
+              strokeDashoffset={-time * 88} />
+            <ellipse cx={to + (i - 1) * 12} cy="109" rx="6" ry="4" fill={colour} stroke="white" opacity={bright} />
+          </g>
+        );
+      })}
+      <g fontSize="14" textAnchor="end">
+        {[0, 5, 10, 15, 20].map(d => (
+          <g key={d} transform={`translate(0 ${112 + 10 * d})`}>
+            <text x="55" y="5">{d}</text>
+            <path d="M61 0H70" stroke="#52677a" />
+          </g>
+        ))}
+        <text x="60" y="343">mm</text>
+      </g>
+      <text x="559" y="134">Skin</text>
+      <text x="559" y="182">Fat</text>
+      <text x="559" y="274">Muscle</text>
+      {channels.map(({ nm, colour }, i) => (
+        <g key={nm} fill={colour} transform={`translate(${158 + 114 * i} 394)`} opacity={focus === -1 || focus === i ? 1 : .4}>
+          <circle r="5" /><text x="13" y="5">{nm} nm</text>
+        </g>
+      ))}
+    </g>
+  );
+}
+
+export function Tissue({ time, sample, focus = -1, compact = false, separation }) {
   const id = useId();
   const { saturation, pulse, current } = sample;
   const colour = `hsl(${342 + saturation * .26} 76% ${26 + saturation * .24}%)`;
   return (
     <g>
-      <Layers id={id} />
-      <g clipPath={`url(#${id}tissue)`} fill="none">
-        <path d={artery} stroke="#762132" strokeWidth={17 + pulse * 4} />
-        <path d={artery} stroke={colour} strokeWidth={14 + pulse * 4} />
-        <path d={artery} stroke="#ffb098" strokeWidth="2" transform="translate(0 -4)" opacity=".73"/>
-        <path d={artery} stroke="#ff847d" strokeWidth="4.5" strokeLinecap="round" strokeDasharray="5 16" strokeDashoffset={-time * 34}/>
-        <path d={vein} stroke="#b9c6ec" strokeWidth="3" strokeLinecap="round" strokeDasharray="6 18" strokeDashoffset={time * 22}/>
+      <g transform={separation ? "translate(70 112) scale(1.277 1.57) translate(-122 -100)" : undefined}>
+        <Layers id={id} separation={!!separation} />
+        <g clipPath={`url(#${id}tissue)`} fill="none">
+          <path d={artery} stroke="#762132" strokeWidth={17 + pulse * 4} />
+          <path d={artery} stroke={colour} strokeWidth={14 + pulse * 4} />
+          <path d={artery} stroke="#ffb098" strokeWidth="2" transform="translate(0 -4)" opacity=".73"/>
+          <path d={artery} stroke="#ff847d" strokeWidth="4.5" strokeLinecap="round" strokeDasharray="5 16" strokeDashoffset={-time * 34}/>
+          <path d={vein} stroke="#b9c6ec" strokeWidth="3" strokeLinecap="round" strokeDasharray="6 18" strokeDashoffset={time * 22}/>
+        </g>
       </g>
-      <Probe id={id} focus={focus} />
-      <Beams time={time} current={current} focus={focus} />
-      {!compact && (
+      <Probe id={id} focus={focus} separation={separation} />
+      {separation
+        ? <Reflectance separation={separation} time={time} current={current} focus={focus} />
+        : <Beams time={time} current={current} focus={focus} />}
+      {!compact && !separation && (
         <g fill="#31485c" fontSize="15">
           <g textAnchor="middle" fontWeight="600">
             <text x="310" y="24">Co-packaged LEDs</text>

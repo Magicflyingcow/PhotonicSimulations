@@ -2,6 +2,17 @@
 .nir .ftir-actions button { white-space: nowrap; }
 .nir .ftir-actions button:hover { color: var(--accent); }
 .nir .ftir-actions .ftir-play:hover { color: white; }
+.nir-geometry {
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 4vw, 70px);
+  padding: 10px 20px;
+  font-size: .9rem;
+  border: 1px solid var(--line);
+}
+.nir-geometry > span { color: var(--muted); }
+.nir-geometry .nir-value { color: var(--ink); margin-left: 6px; }
+.nir-geometry .ftir-range { flex: 1; gap: 2px 10px; }
 .nir-protocol, .nir-settings {
   display: grid;
   align-items: center;
@@ -83,6 +94,15 @@
   .nir-switch button { padding-inline: 9px; }
   .nir-settings { gap: 22px; }
   .nir-traces { gap: 10px; }
+}
+@media (max-width: 950px) {
+  .nir-geometry { flex-wrap: wrap; gap: 10px 24px; padding: 12px; font-size: .84rem; }
+  .nir-geometry .ftir-range { min-width: 250px; }
+}
+@media (max-width: 650px) {
+  .nir-geometry { flex-direction: column; align-items: stretch; gap: 7px; }
+  .nir-geometry .nir-switch button { flex: 1; }
+  .nir-geometry > span { display: flex; justify-content: space-between; font-size: .8rem; }
 }
 @media (max-width: 870px) {
   .nir-grid { grid-template-columns: minmax(0, 1fr); }
