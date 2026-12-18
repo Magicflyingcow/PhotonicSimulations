@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { SweepPlot } from "./Sweep";
 import { columns, depthLimit, depthStep, lateralMm, maxNm, minNm, rows, spectralPitch, wavelength } from "./model";
 
 export function palette(heat) {
@@ -23,6 +24,7 @@ function DepthMask({ size, vertical = false }) {
 }
 
 export function BScan({ scan, count, selected, inspect, offset, heat, setHeat }) {
+  const limit = scan.camera.swept ? 800 : depthLimit(scan.camera.size);
   const canvas = useRef(null);
   const painted = useRef({});
   useEffect(() => {
@@ -81,10 +83,10 @@ export function BScan({ scan, count, selected, inspect, offset, heat, setHeat })
                 inspect(Math.max(0, Math.min(count - 1, keys[e.key])));
               }
             }} />
-          <DepthMask size={scan.camera.size} vertical />
+          {!scan.camera.swept && <DepthMask size={scan.camera.size} vertical />}
           <div className="oct-marker" style={{
             left: (selected + .5) / columns * 100 + "%",
-            height: Math.min(100, depthLimit(scan.camera.size) / 8) + "%",
+            height: Math.min(100, limit / 8) + "%",
           }} />
           {[0, 200, 400, 600, 800].map(d => <span key={d} className="oct-y" style={{ top: d / 8 + "%" }}>{d}</span>)}
           {[-3, -2, -1, 0, 1, 2, 3].map(x => <span key={x} className="oct-x" style={{ left: (x + 3) / 6 * 100 + "%" }}>{x}</span>)}
@@ -142,7 +144,7 @@ function Trace({ line, reference, detail, pixel, setPixel }) {
         aria-label={spectrum ? "Line sensor signal versus wavelength" : "Reflected amplitude in decibels versus depth"}
         onPointerMove={spectrum ? probe : undefined} onPointerDown={spectrum ? probe : undefined}
         onPointerLeave={spectrum ? () => setPixel(null) : undefined} />
-      {!spectrum && <DepthMask size={pixels} />}
+      {!spectrum && !line.a && <DepthMask size={pixels} />}
       {labels.map((label, i) => <span key={i} className="oct-x" style={{ left: i * 25 + "%" }}>{label}</span>)}
       {[top, (top + bottom) / 2, bottom].map((label, i) => (
         <span key={i} className="oct-y" style={{ top: i * 50 + "%" }}>{spectrum ? label.toFixed(1) : label}</span>
@@ -157,20 +159,22 @@ function Trace({ line, reference, detail, pixel, setPixel }) {
   );
 }
 
-export function Signals({ line, reference, selected, pixel, setPixel }) {
+export function Signals({ line, reference, selected, pixel, setPixel, cursor, inspectSample }) {
   const [detail, setDetail] = useState(false);
   return (
     <>
-      <section className="ftir-panel oct-chart">
-        <div className="oct-heading ftir-row">
-          <h2>Sensor spectrum</h2>
-          <button className="oct-detail" aria-pressed={detail} onClick={() => setDetail(!detail)}>
-            {detail ? "Full spectrum" : "Zoom fringes"}
-          </button>
-        </div>
-        <p>Relative intensity <span className="oct-envelope">SLD envelope</span></p>
-        <Trace line={line} reference={reference} detail={detail} pixel={pixel} setPixel={setPixel} />
-      </section>
+      {line.a ? <SweepPlot line={line} cursor={cursor} inspectSample={inspectSample} /> : (
+        <section className="ftir-panel oct-chart">
+          <div className="oct-heading ftir-row">
+            <h2>Sensor spectrum</h2>
+            <button className="oct-detail" aria-pressed={detail} onClick={() => setDetail(!detail)}>
+              {detail ? "Full spectrum" : "Zoom fringes"}
+            </button>
+          </div>
+          <p>Relative intensity <span className="oct-envelope">SLD envelope</span></p>
+          <Trace line={line} reference={reference} detail={detail} pixel={pixel} setPixel={setPixel} />
+        </section>
+      )}
       <section className="ftir-panel oct-chart">
         <div className="oct-heading ftir-row">
           <h2>Depth profile</h2><span className="oct-number">A-scan {selected + 1}</span>

@@ -107,7 +107,62 @@ function Spectrometer({ id, raw, pixel }) {
   );
 }
 
-export default function OpticalPath({ fraction, raw, running, pixel }) {
+function Laser({ id, wavelength, position }) {
+  return (
+    <g>
+      <text x="66" y="24" textAnchor="middle" className="oct-caption">Swept laser</text>
+      <rect x="13" y="35" width="102" height="50" rx="5" fill={`url(#${id}-metal)`} stroke="#3c5064" />
+      <rect x="20" y="41" width="88" height="38" rx="2" fill="#112636" />
+      <text x="64" y="57" textAnchor="middle" fill="white" fontSize="13">{wavelength.toFixed(1)} nm</text>
+      <path d="M26 70h76" stroke="#607c90" strokeWidth="2" />
+      <path d={`M${26 + 76 * position} 63v12`} stroke="#ff705a" strokeWidth="3" />
+      <Light d="M115 60H147Q170 60 170 86V107" colour="#c72c20" />
+      <Light d="M170 107V83Q170 60 147 60Q133 60 133 82V141Q133 167 105 167H60Q31 167 31 193V286Q31 303 50 303H119" colour="#007e84" />
+      <Light d="M170 107C135 107 170 194 114 194H96Q68 194 68 222V342Q68 365 91 365H119" colour="#b02a56" />
+      <circle cx="144" cy="60" r="16" stroke="#3c5064" strokeWidth="1.6" fill="#fff" />
+      <path d="M138 66a9 9 0 1 1 12 0m-1-7 1 7 7-2" fill="none" stroke="#304f64" strokeWidth="2" />
+      <text x="167" y="24" textAnchor="middle">Circulator</text>
+      <path d="M156 30l-7 12" stroke="#647d91" />
+      <text x="165" y="221" textAnchor="middle">Complementary outputs</text>
+      <path d="M27 211l4 7 4-7M64 224l4 7 4-7" fill="none" stroke="#405264" strokeWidth="2" />
+    </g>
+  );
+}
+
+function Receiver({ id, line, cursor }) {
+  const difference = line.raw[cursor];
+  return (
+    <g>
+      <rect x="13" y="247" width="574" height="164" rx="7" fill="#e4ebf0" stroke="#bac9d3" />
+      <path d="M86 274H570" stroke="#becfda" />
+      <text x="96" y="266" className="oct-caption">Balanced detector</text>
+      <text x="568" y="266" textAnchor="end">k-clock · {line.raw.length.toLocaleString("en-GB")} samples</text>
+      {[line.a[cursor], line.b[cursor]].map((value, i) => (
+        <g key={i} transform={`translate(120 ${303 + i * 62})`}>
+          <rect x="-5" y="-9" width="18" height="18" rx="2" fill={`url(#${id}-metal)`} stroke="#405264" />
+          <rect x="10" y="-17" width="108" height="34" rx="3" fill="white" stroke="#566c81" />
+          <path d="M20 -9V9M20 0h24m-2-10V10M25-9v18l16-9Z" stroke="#41576a" fill="#41576a" />
+          <text x="80" y="-1" textAnchor="middle" fontSize="13">Diode {i ? "B" : "A"}</text>
+          <rect x="53" y="5" width="55" height="5" fill="#dfe6ec" />
+          <rect x="53" y="5" width={55 * Math.min(1, value / .8)} height="5" fill={i ? "#b02a56" : "#007e84"} />
+        </g>
+      ))}
+      <path d="M238 303H260V315H288M238 365H260V353H288M362 334H420" stroke="#374c63" strokeWidth="2" fill="none" />
+      <path d="M288 289V379L365 334Z" fill="white" stroke="#374c63" strokeWidth="2" />
+      <path d="M295 315h14m-7-7v14m-7 31h14" stroke="#374c63" strokeWidth="2" />
+      <path d="M405 329l9 5-9 5" stroke="#374c63" strokeWidth="2" fill="none" />
+      <text x="315" y="397" textAnchor="middle">A − B</text>
+      <rect x="420" y="296" width="138" height="76" rx="4" fill="#122739" stroke="#506681" />
+      <path d="M432 334h114m-57-25v50" stroke="#59768c" strokeDasharray="3 3" />
+      <path d={`M489 334h${Math.max(-56, Math.min(56, difference * 185))}`} stroke="#5edef0" strokeWidth="7" />
+      <text x="489" y="321" textAnchor="middle" fontSize="17" fill="white">{difference > 0 ? "+" : ""}{difference.toFixed(3)}</text>
+      <text x="489" y="358" textAnchor="middle" fontSize="12" fill="#e1ebf4">Difference (a.u.)</text>
+      <text x="489" y="397" textAnchor="middle">Digitiser</text>
+    </g>
+  );
+}
+
+export default function OpticalPath({ fraction, line, running, pixel, laser, cursor }) {
   const id = useId();
   const offset = 38 * (fraction - .5);
   const spot = 504 + Math.sqrt(64 ** 2 - offset ** 2);
@@ -116,7 +171,9 @@ export default function OpticalPath({ fraction, raw, running, pixel }) {
   const sample = "#c72c20", reference = "#00817f";
   return (
     <svg className="oct-optics" viewBox="0 0 600 424" data-running={running} role="img"
-      aria-label="An 850 nm SLD feeds a fibre coupler. One arm reflects from a fixed mirror. A scanning mirror steers the other across the retina. The combined return enters a spectrometer with a collimator, diffraction grating, focusing lens and linear image sensor.">
+      aria-label={laser
+        ? "A swept laser sends light through a circulator and a 50:50 coupler to the reference mirror and eye. The two complementary outputs go to a balanced detector. A digitiser samples the difference between the photodiode currents."
+        : "An 850 nm SLD feeds a fibre coupler. One arm reflects from a fixed mirror. A scanning mirror steers the other across the retina. The combined return enters a spectrometer with a collimator, diffraction grating, focusing lens and linear image sensor."}>
       <defs>
         <linearGradient id={`${id}-metal`} x2="0" y2="1">
           <stop stopColor="#607486"/><stop offset=".32" stopColor="#fff"/><stop offset=".56" stopColor="#b7c8d1"/><stop offset="1" stopColor="#526573"/>
@@ -125,17 +182,28 @@ export default function OpticalPath({ fraction, raw, running, pixel }) {
           <stop stopColor="#5b9baa"/><stop offset=".5" stopColor="#d7f7fc"/><stop offset="1" stopColor="#8cbac7"/>
         </linearGradient>
       </defs>
-      <Spectrometer id={id} raw={raw} pixel={pixel} />
+      {laser ? <Receiver id={id} line={line} cursor={cursor} /> : <Spectrometer id={id} raw={line.raw} pixel={pixel} />}
       <Eye offset={offset} />
-      <g stroke="#3c5064" fill={`url(#${id}-metal)`}>
-        <path d="M15 50h26M15 60h26M15 70h26" strokeWidth="3" />
-        <rect x="32" y="43" width="52" height="34" rx="4" />
-        <rect x="39" y="39" width="8" height="42" rx="1" />
-        <rect x="84" y="52" width="17" height="16" rx="2" />
-        <rect x="53" y="54" width="23" height="12" fill="#203448" />
-        <path d="M57 60h15" stroke="#ff5550" strokeWidth="4" />
-      </g>
-      <Light d="M101 60C151 60 109 107 170 107" colour={sample} />
+      {laser ? (
+        <Laser id={id} wavelength={laser.wavelengths[cursor]} position={cursor / (line.raw.length - 1)} />
+      ) : (
+        <>
+          <g stroke="#3c5064" fill={`url(#${id}-metal)`}>
+            <path d="M15 50h26M15 60h26M15 70h26" strokeWidth="3" />
+            <rect x="32" y="43" width="52" height="34" rx="4" />
+            <rect x="39" y="39" width="8" height="42" rx="1" />
+            <rect x="84" y="52" width="17" height="16" rx="2" />
+            <rect x="53" y="54" width="23" height="12" fill="#203448" />
+            <path d="M57 60h15" stroke="#ff5550" strokeWidth="4" />
+          </g>
+          <Light d="M101 60C151 60 109 107 170 107" colour={sample} />
+          <text x="64" y="25" textAnchor="middle" className="oct-caption">850 nm SLD</text>
+          <Light d="M170 107C104 107 115 172 59 172Q31 172 31 201V311Q31 330 54 330" colour="#a43d76" />
+          <path d="M114 66l10 2-3-9M34 212l-3 7-3-7" fill="none" stroke="#405264" strokeWidth="2"/>
+          <text x="135" y="199" textAnchor="middle">Combined return</text>
+          <path d="M73 205H45l-14 12" fill="none" stroke="#788794" />
+        </>
+      )}
       <Light d="M170 107C243 107 199 46 264 46H360" colour={reference} />
       <path d="M262 46L302 35H360V57H302Z" fill={reference} opacity=".15"/>
       <path d="M262 46L302 35H360M262 46L302 57H360" fill="none" stroke={reference} />
@@ -160,19 +228,15 @@ export default function OpticalPath({ fraction, raw, running, pixel }) {
       <path className="oct-light" stroke="#fff" strokeWidth="1.5" fill="none"
         d={`M${spot} ${153 + offset}L439 153L388 ${153 + dy}L301 153V120Q301 107 285 107H170`} />
       <circle cx={spot} cy={153 + offset} r="4" fill="white" stroke={sample} strokeWidth="2"/>
-      <Light d="M170 107C104 107 115 172 59 172Q31 172 31 201V311Q31 330 54 330" colour="#a43d76" />
-      <path d="M114 66l10 2-3-9M319 49l7-3-7-3M344 53l-7 3 7 3M266 104l7 3-7 3M34 212l-3 7-3-7"
+      <path d="M319 49l7-3-7-3M344 53l-7 3 7 3M266 104l7 3-7 3"
         fill="none" stroke="#405264" strokeWidth="2"/>
       <g textAnchor="middle">
-        <text x="64" y="25" className="oct-caption">850 nm SLD</text>
-        <text x="185" y="139">50:50 coupler</text>
+        <text x={laser ? 218 : 185} y="139">50:50 coupler</text>
         <text x="333" y="17">Fixed mirror</text>
         <text x="299" y="197">Scan mirror</text>
         <text x="383" y="115">Scan lens</text>
         <text x="504" y="45">Retina</text>
         <path d="M530 48L576 74V128L566 139M299 181v-15" stroke="#788794" fill="none" />
-        <text x="135" y="199">Combined return</text>
-        <path d="M73 205H45l-14 12" fill="none" stroke="#788794" />
       </g>
     </svg>
   );
