@@ -3,35 +3,30 @@
   --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   --gap: 20px;
 }
-.ftir .library-header nav a { font-size: .88rem; }
-.ftir .library-header nav a:last-child { color: var(--clay); }
-.ftir .library-header nav a:hover { text-decoration: underline; text-underline-offset: 5px; }
 .ftir-row, .ftir-actions, .ftir-actions button, .ftir-status, .ftir-channels, .ftir-channels button {
   display: flex;
   align-items: center;
 }
 .ftir-row { justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .ftir-heading { padding-block: 30px; }
-.ftir h1 { font-size: clamp(2.6rem, 4.6vw, 3.75rem); }
 .ftir-actions { gap: 10px; }
 .ftir-actions button {
   padding: 11px 16px;
   gap: 7px;
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 8px;
   font-size: .9rem;
   font-weight: 600;
 }
-.ftir-actions button:hover { border-color: var(--clay); color: var(--clay); }
+.ftir-actions button:hover { border-color: var(--accent); color: var(--accent); }
 .ftir-actions .ftir-play {
-  background: var(--clay);
+  background: var(--action);
   color: white;
-  border-color: var(--clay);
+  border-color: var(--action);
   min-width: 106px;
   justify-content: center;
 }
-.ftir-actions .ftir-play:hover { background: #81311e; color: white; }
+.ftir-actions .ftir-play:hover { background: var(--accent); color: white; }
 .ftir-status {
   color: var(--muted);
   font-size: .84rem;
@@ -61,23 +56,19 @@
 .ftir-panel {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: 0 2px 4px #41271406;
   overflow: hidden;
 }
 .ftir-bench {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background-color: #f5e7d4;
-  background-image: radial-gradient(#9a785733 .85px, transparent 1px);
-  background-size: 15px 15px;
+  background-color: var(--plot);
 }
 .ftir-bench .ftir-row { padding: 14px 22px 0; }
 .ftir-figure {
   font: .71rem/1.4 var(--mono);
   text-transform: uppercase;
-  color: #644e3d;
+  color: #555b61;
   letter-spacing: .08em;
 }
 .ftir-figure span { margin-inline: 4px; opacity: .65; }
@@ -86,7 +77,7 @@
   gap: 7px;
   font-weight: 550;
   font-size: .8rem;
-  color: #493d32;
+  color: #555b61;
   min-height: 32px;
   --beam: #bf4027;
 }
@@ -116,7 +107,7 @@
 .ftir-metrics div + div { border-left: 1px solid var(--line); }
 .ftir-metrics dt, .ftir-output p, .ftir-note { color: var(--muted); font-size: .78rem; }
 .ftir-metrics dd { font: 1.22rem/1.4 var(--mono); margin-top: 4px; letter-spacing: -.04em; }
-.ftir-metrics dd span { font: .9rem system-ui, sans-serif; letter-spacing: 0; }
+.ftir-metrics dd span { font: .9rem var(--sans); letter-spacing: 0; }
 
 .ftir-controls {
   display: flex;
@@ -136,13 +127,13 @@
   font-weight: 600;
   color: var(--muted);
 }
-.ftir-tabs button[aria-pressed="true"], .ftir-tabs button:hover { color: var(--clay); }
+.ftir-tabs button[aria-pressed="true"], .ftir-tabs button:hover { color: var(--accent); }
 .ftir-tabs button[aria-pressed="true"]::after {
   content: "";
   position: absolute;
   inset: auto 0 -1px;
   height: 2px;
-  background: var(--clay);
+  background: var(--accent);
 }
 .ftir-fields {
   flex: 1;
@@ -159,15 +150,15 @@
   align-items: center;
   font-weight: 500;
 }
-.ftir-value { color: var(--clay); font: .85rem var(--mono); }
-.ftir input { accent-color: var(--clay); }
+.ftir-value { color: var(--accent); font: .85rem var(--mono); }
+.ftir input { accent-color: var(--accent); }
 .ftir-range input {
   grid-column: 1 / -1;
   appearance: none;
   width: 100%;
   height: 24px;
   cursor: pointer;
-  background: linear-gradient(to right, var(--clay) var(--progress), #e8e0d4 var(--progress)) center / 100% 4px no-repeat;
+  background: linear-gradient(to right, var(--accent) var(--progress), var(--line) var(--progress)) center / 100% 4px no-repeat;
 }
 .ftir-range input::-webkit-slider-thumb {
   appearance: none;
@@ -175,18 +166,18 @@
   height: 15px;
   border: 2px solid var(--paper);
   border-radius: 50%;
-  background: var(--clay);
-  box-shadow: 0 0 0 1px var(--clay);
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 .ftir-range input::-moz-range-thumb {
   width: 11px;
   height: 11px;
   border: 2px solid var(--paper);
   border-radius: 50%;
-  background: var(--clay);
-  box-shadow: 0 0 0 1px var(--clay);
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
-.ftir :is(input, summary, .ftir-plot):focus-visible { outline: 2px solid var(--clay); outline-offset: 2px; }
+.ftir :is(input, summary, .ftir-plot):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ftir-advanced, .ftir-notes { border-top: 1px solid var(--line); }
 .ftir summary {
   display: flex;
@@ -208,20 +199,20 @@
   margin: 0 4px 4px 0;
 }
 .ftir details[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; }
-.ftir summary:hover { color: var(--clay); }
+.ftir summary:hover { color: var(--accent); }
 .ftir-advanced label, .ftir-advanced div, .ftir-media label, .ftir-sources button {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 .ftir-advanced div { margin: 12px 0 18px; }
-.ftir-advanced button { padding: 4px 11px; border: 1px solid var(--line); border-radius: 6px; }
+.ftir-advanced button { padding: 4px 11px; border: 1px solid var(--line); }
 .ftir-advanced button:first-child { margin-left: auto; }
-.ftir-advanced button[aria-pressed="true"] { background: var(--clay); color: white; border-color: var(--clay); }
+.ftir-advanced button[aria-pressed="true"] { background: var(--action); color: white; border-color: var(--action); }
 .ftir-sources > div { border-bottom: 1px solid var(--line); }
 .ftir-sources button { width: 100%; padding-block: 15px; font-weight: 600; }
 .ftir-sources button span { margin-left: auto; font: .81rem var(--mono); }
-.ftir-sources button[aria-expanded="true"] { color: var(--clay); }
+.ftir-sources button[aria-expanded="true"] { color: var(--accent); }
 .ftir-sources button[aria-expanded="true"] svg { transform: rotate(180deg); }
 .ftir-sources .ftir-fields { padding-top: 0; }
 .ftir-controls p, .ftir-media small {
@@ -231,7 +222,7 @@
 }
 .ftir-controls p { margin-block: 18px; }
 .ftir-media label { padding-block: 11px; cursor: pointer; }
-.ftir-media label + label { border-top: 1px solid #eae4da; }
+.ftir-media label + label { border-top: 1px solid var(--line); }
 .ftir input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
 
 .ftir-output { padding: 19px 22px 15px; }
@@ -243,8 +234,8 @@
 .ftir-plot {
   position: relative;
   height: 164px;
-  border-bottom: 1px solid #b9ae9d;
-  border-left: 1px solid #b9ae9d;
+  border-bottom: 1px solid #a9b0b5;
+  border-left: 1px solid #a9b0b5;
   cursor: crosshair;
   font: .69rem var(--mono);
   color: var(--muted);
@@ -256,7 +247,7 @@
 }
 .ftir-y-tick { right: calc(100% + 7px); transform: translateY(50%); }
 .ftir-x-tick { top: calc(100% + 7px); transform: translateX(-50%); }
-.ftir-cursor { inset-block: 0; border-left: 1px dashed #664e3ba8; }
+.ftir-cursor { inset-block: 0; border-left: 1px dashed #555b61a8; }
 .ftir-cursor i {
   position: absolute;
   left: -5px;
@@ -271,8 +262,7 @@
   position: absolute;
   top: 4px;
   padding: 7px 10px;
-  border-radius: 6px;
-  color: var(--cream);
+  color: var(--paper);
   background: var(--ink);
   white-space: nowrap;
   line-height: 1.7;
@@ -305,10 +295,6 @@
   .ftir-plot { height: 150px; }
 }
 @media (max-width: 720px) {
-  .ftir .library-header nav { gap: 14px; }
-  .ftir .library-header nav a { font-size: .8rem; }
-  .ftir .library-header { gap: 8px; }
-  .ftir h1 { font-size: min(9vw, 2.9rem); text-align: left; }
   .ftir-actions { width: 100%; }
   .ftir-actions button { font-size: .83rem; padding: 10px 12px; }
   .ftir-actions .ftir-play { min-width: 90px; }
@@ -331,8 +317,6 @@
   .ftir-controls { padding-inline: 15px; }
 }
 @media (max-width: 370px) {
-  .ftir .library-header nav { justify-content: space-between; gap: 4px; }
-  .ftir .library-header nav a { font-size: .74rem; gap: 4px; }
   .ftir-actions { gap: 6px; }
   .ftir-actions button { padding-inline: 9px; }
   .ftir-output .ftir-channels { gap: 8px; }
@@ -348,13 +332,12 @@
   font-size: .9rem;
 }
 .ftir-warning button {
-  background: var(--clay);
+  background: var(--accent);
   color: white;
   padding: 9px 14px;
-  border-radius: 7px;
 }
 .ftir-channels button { padding-block: 5px; }
-.ftir-channels button:focus-visible { border-radius: 2px; }
+.ftir-channels button:focus-visible { }
 .ftir-plot { touch-action: pan-y; }
 @media (prefers-reduced-motion: no-preference) {
   .ftir-spectrum-line { animation: ftir-reveal .35s ease-out; }

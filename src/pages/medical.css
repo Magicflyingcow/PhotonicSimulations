@@ -1,8 +1,0 @@
-.medical .sim-frame { background: transparent; }
-@media (max-width: 740px) {
-  .medical .medical-long { display: none; }
-  .medical nav a:first-child { text-transform: capitalize; }
-}
-@media (max-width: 610px) {
-  .medical .library-header nav { justify-content: space-between; gap: 8px; }
-}

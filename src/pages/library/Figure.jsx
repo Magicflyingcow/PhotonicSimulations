@@ -45,11 +45,11 @@ function Scanner() {
       <circle r="84" fill="none" strokeDasharray="1 4" />
       {repeat(60, i => (
         <g key={i} transform={`rotate(${6 * i})`}>
-          <path d="M-3.5-76h7L2.7-57h-5.4Z" fill={i % 30 === 10 ? "#bd4b31" : "#f8f7ea"} />
+          <path d="M-3.5-76h7L2.7-57h-5.4Z" fill={i % 30 === 10 ? "#bd4b31" : "#fff"} />
           <path d="M-2-73h4L1.5-63h-3Z" fill="#69819c" opacity=".7" stroke="none" />
         </g>
       ))}
-      <circle r="52" fill="#f4f4ec" fillOpacity=".45" />
+      <circle r="52" fill="#fff" fillOpacity=".45" />
       <g fill="none" strokeWidth="1.1" transform="rotate(-12)">
         {[-1, 1].map(sign => (
           <g key={sign} transform={`scale(${sign} 1)`}>
@@ -67,11 +67,11 @@ function Scanner() {
 
 function Diffraction() {
   return (
-    <g transform="translate(180 90)" fill="none" stroke="#854835">
+    <g transform="translate(180 90)" fill="none" stroke="#354d67">
       {repeat(41, i => (
         <ellipse key={i} rx="126" ry="26" transform={`rotate(${(i - 20) * 1.65})`} opacity=".73" strokeWidth=".85" />
       ))}
-      {repeat(8, i => <circle key={i} r={4 + i * 3} stroke="#a4462e" />)}
+      {repeat(8, i => <circle key={i} r={4 + i * 3} stroke="#cc0000" />)}
     </g>
   );
 }
@@ -92,7 +92,7 @@ function Counts() {
 
 function Reflectance() {
   return (
-    <g stroke="#376059" strokeWidth=".85">
+    <g stroke="#354d67" strokeWidth=".85">
       {repeat(32, i => {
         const points = repeat(80, j => {
           const x = j / 8;
@@ -100,7 +100,7 @@ function Reflectance() {
           const height = 66 * Math.exp(-((x - 4) ** 2 + (y - 4) ** 2) / 3) + 36 * Math.exp(-((x - 7.5) ** 2 + (y - 3) ** 2) / 2);
           return `${(105 + x * 19 - y * 5).toFixed(1)},${(92 + y * 8 - x * 3 - height + 4 * Math.sin(x * 3 + y)).toFixed(1)}`;
         }).join(" ");
-        return <polyline key={i} points={points} fill="#c4d8ce" />;
+        return <polyline key={i} points={points} fill="#b5c9da" />;
       })}
       <path d="M109 5 160 46 227 5" stroke="#ba4929" strokeWidth="1.7" fill="none" />
       <circle cx="160" cy="46" r="3.5" fill="#b44326" stroke="white" />
@@ -113,10 +113,10 @@ function Speckle() {
     <g transform="translate(180 90)">
       {repeat(620, i => {
         const r = Math.sqrt(i) * 3;
-        return <circle key={i} cx={r * Math.sin(i * 134)} cy={r * Math.cos(i * 134)} r={1.75 + Math.cos(i)} fill="#8d542d" opacity={.6 + .35 * Math.sin(i)} />;
+        return <circle key={i} cx={r * Math.sin(i * 134)} cy={r * Math.cos(i * 134)} r={1.75 + Math.cos(i)} fill="#354d67" opacity={.6 + .35 * Math.sin(i)} />;
       })}
-      <path d="M-152 0h304M0-85V85" stroke="#6c4228" strokeDasharray="3 3" />
-      <circle r="78" stroke="#6c4228" fill="none" />
+      <path d="M-152 0h304M0-85V85" stroke="#354d67" strokeDasharray="3 3" />
+      <circle r="78" stroke="#354d67" fill="none" />
     </g>
   );
 }
@@ -133,10 +133,10 @@ function Linearity() {
 
 function Equations() {
   return (
-    <g fill="#6a4b38" fontSize="40" fontFamily="Georgia, serif" fontStyle="italic" textAnchor="middle">
+    <g fill="#354d67" fontSize="40" fontFamily="var(--sans)" fontStyle="italic" textAnchor="middle">
       <text x="130" y="105">E =</text>
       <text x="213" y="78">hc</text>
-      <path d="M171 90h84" stroke="#6a4b38" strokeWidth="1.5" />
+      <path d="M171 90h84" stroke="#354d67" strokeWidth="1.5" />
       <text x="213" y="130">λ</text>
     </g>
   );
@@ -155,12 +155,12 @@ function Spectrometer() {
 
 function Rangefinder() {
   return (
-    <g transform="translate(180 157)" stroke="#355e52" fill="none">
+    <g transform="translate(180 157)" stroke="#354d67" fill="none">
       {repeat(6, i => <path key={i} d={`M-${i * 25} 0a1 1 0 0 1 ${i * 50} 0Z`} strokeDasharray="3 2" />)}
       {repeat(37, i => (
         <g key={i} transform={`rotate(${i * 5 - 90})`}>
           <path d="M0 0V-125" opacity=".2" />
-          <circle cy={-80 + 18 * Math.sin(i / 2) + 6 * Math.cos(i)} r="2.8" fill="#355e52" />
+          <circle cy={-80 + 18 * Math.sin(i / 2) + 6 * Math.cos(i)} r="2.8" fill="#354d67" />
         </g>
       ))}
       <path d="M0 0 68-105" stroke="#b44b32" strokeWidth="2" />
@@ -169,23 +169,23 @@ function Rangefinder() {
 }
 
 const plates = {
-  "/ftir": ["#f1dfc8", Interferometer],
-  "/pmt": ["#d2e3d9", Oscilloscope],
-  "/medical-imaging": ["#d7e1ea", Scanner],
-  "/lcos-slm": ["#f3d9cc", Diffraction],
-  "/pmt-photon-counting": ["#e2ddec", Counts],
-  "/detector-comparison": ["#d3e3df", Reflectance],
-  "/profile-sensor": ["#f2e6c8", Speckle],
-  "/photon-counting-linearity": ["#d8e3e9", Linearity],
-  "/common-equations": ["#eae0d1", Equations],
-  "/microspectrometer": ["#eee6d8", Spectrometer],
-  "/rangefinder": ["#d2e3d9", Rangefinder],
+  "/ftir": Interferometer,
+  "/pmt": Oscilloscope,
+  "/medical-imaging": Scanner,
+  "/lcos-slm": Diffraction,
+  "/pmt-photon-counting": Counts,
+  "/detector-comparison": Reflectance,
+  "/profile-sensor": Speckle,
+  "/photon-counting-linearity": Linearity,
+  "/common-equations": Equations,
+  "/microspectrometer": Spectrometer,
+  "/rangefinder": Rangefinder,
 };
 
 function Figure({ path }) {
-  const [background, Drawing] = plates[path];
+  const Drawing = plates[path];
   return (
-    <svg viewBox="0 0 360 180" style={{ background }} preserveAspectRatio="xMidYMid slice">
+    <svg viewBox="0 0 360 180">
       <Drawing />
     </svg>
   );

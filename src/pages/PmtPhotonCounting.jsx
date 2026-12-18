@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import Brand from "./library/Brand";
+import SiteHeader from "./library/SiteHeader";
 import { Icon } from "./ftir/InstrumentHeader";
 import Controls from "./snr/Controls";
 import Comparison from "./snr/Comparison";
@@ -116,7 +116,7 @@ function Notes() {
       <p><strong>Counting SNR = S / √(S + 2(B + D))</strong> includes the noise of an independent, equal-duration blank. Poisson SNR = S / √(S + B + D) uses one exposure. The simulated ratios use the counts drawn for this run.</p>
       <p>The chemiluminescence flash rises over 30 ms and decays with a 250 ms time constant. Each bin gets independent Poisson samples with a Gaussian approximation above 60 expected counts. Subtraction removes expected dark and background counts from the plots only.</p>
       <p>Optional saturation uses the same H11870 dead-time estimate for all PMTs. The SiPM approximation assumes 229,296 available pixels per bin, so the bin width affects saturation. Presets are illustrative values at 420 nm.</p>
-      <a href="https://www.hamamatsu.com/content/dam/hamamatsu-photonics/sites/documents/99_SALES_LIBRARY/etd/PMT_handbook_v4E.pdf" target="_blank" rel="noreferrer">Hamamatsu PMT Handbook · Eq. 6-6 ↗</a>
+      <a href="https://www.hamamatsu.com/content/dam/hamamatsu-photonics/sites/documents/99_SALES_LIBRARY/etd/PMT_handbook_v4E.pdf" target="_blank" rel="noreferrer">PMT Handbook · Eq. 6-6 ↗</a>
     </details>
   );
 }
@@ -165,13 +165,9 @@ export default function PmtPhotonCounting() {
   return (
     <div className="library ftir snr-page">
       <div className="library-shell">
-        <header className="library-header">
-          <Brand />
-          <nav aria-label="Simulator navigation">
-            <Link to="/"><Icon><path d="M20 12H4m7-7-7 7 7 7" /></Icon>Simulation library</Link>
-            <Link to="/photon-counting-linearity"><Icon><path d="M3 3v18h18M4 19Q10 6 21 6" /></Icon>PMT linearity</Link>
-          </nav>
-        </header>
+        <SiteHeader>
+          <Link to="/photon-counting-linearity"><Icon><path d="M3 3v18h18M4 19Q10 6 21 6" /></Icon>PMT linearity</Link>
+        </SiteHeader>
         <main>
           <div className="ftir-heading ftir-row">
             <h1>Photon counting <em>SNR</em></h1>

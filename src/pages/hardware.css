@@ -1,5 +1,0 @@
-.hardware .library-header nav a:last-child { color: var(--clay); }
-.hardware .sim-frame { background: transparent; }
-@media (max-width: 610px) {
-  .hardware .library-header nav { justify-content: space-between; gap: 8px; }
-}

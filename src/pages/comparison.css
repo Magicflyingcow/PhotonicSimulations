@@ -1,28 +1,22 @@
 .comparison-page .sim-frame { background: transparent; }
-.comparison-page .library-header nav a + a { color: var(--clay); }
 .comparison-title, .comparison-title nav, .comparison-title a { display: flex; align-items: center; }
 .comparison-title { justify-content: space-between; gap: 16px; padding: 29px 0; flex-wrap: wrap; }
-.comparison-title h1 { font: 500 clamp(2.35rem, 4.7vw, 3.75rem)/1.12 var(--serif); letter-spacing: -.04em; }
-.comparison-title nav { padding: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
+.comparison-title nav { padding: 4px; background: var(--paper); border: 1px solid var(--line); }
 .comparison-title a {
   padding: 11px 17px;
   gap: 8px;
   font-size: .9rem;
-  font-weight: 620;
-  border-radius: 8px;
+  font-weight: 600;
   justify-content: center;
 }
-.comparison-title a:hover { color: var(--clay); }
-.comparison-title a[aria-current] { background: var(--clay); color: white; }
+.comparison-title a:hover { color: var(--accent); }
+.comparison-title a[aria-current] { background: var(--action); color: white; }
 .comparison-title svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 @media (max-width: 860px) {
   .comparison-title { padding: 20px 0; }
   .comparison-title a { font-size: .84rem; padding: 10px; gap: 5px; }
 }
 @media (max-width: 610px) {
-  .comparison-page .library-header nav { gap: 10px; justify-content: space-between; }
-  .comparison-page .library-header nav a { font-size: clamp(.73rem, 3.45vw, .88rem); }
-  .comparison-title h1 { font-size: min(9.5vw, 3rem); }
   .comparison-title nav { width: 100%; }
   .comparison-title a { flex: auto; padding: 10px 2px; font-size: clamp(.75rem, 3.65vw, .9rem); }
 }

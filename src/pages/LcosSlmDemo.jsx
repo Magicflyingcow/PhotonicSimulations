@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import SiteHeader from "./library/SiteHeader";
 import React, { useEffect, useRef, useState } from "react";
 import { Slider } from "@/components/ui/slider";
 
@@ -866,21 +866,18 @@ export default function CGHPlayground() {
   const PresetButton = ({ id, label }) => (
     <button
       onClick={() => { setPreset(id); applyPreset(id); }}
-      className={`px-3 py-2 rounded-xl text-sm border border-slate-300 text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 ${preset === id ? "bg-sky-600 border-sky-600 text-white" : "bg-white"}`}
+      className={`px-3 py-2 text-sm border border-neutral-300 text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50 ${preset === id ? "bg-black border-black text-white hover:bg-black" : "bg-white"}`}
     >{label}</button>
   );
 
   return (
-    <div className="sim-app-bg w-full h-full">
+    <div className="sim-app-bg">
+      <div className="library-shell"><SiteHeader /></div>
       <div className="sim-page-wrap max-w-[1200px] mx-auto">
-        <Link className="sim-back-link mb-4" to="/">← Back to library</Link>
-        <h1 className="text-2xl md:text-3xl font-semibold mb-3 text-slate-900">CGH Playground – {SIZE}×{SIZE} Phase-Only SLM Simulator</h1>
-        <p className="text-sm text-slate-700 mb-4 leading-relaxed">
-          Pick a hologram, then draw on it. The panel on the right shows the simulated far‑field reconstruction
-          (intensity of the 2D FFT of <span className="font-mono">exp(i·φ)</span>). Try the presets like “Multispot” or “Vortex”,
-          and paint with different phases to see how the output moves and reshapes.
+        <h1 className="mb-3">LCOS-SLM Playground</h1>
+        <p className="mb-6">
+          Choose a hologram or draw on the {SIZE} × {SIZE} phase mask to see its far-field reconstruction.
         </p>
-
         <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)_minmax(0,1fr)] gap-4">
           {/* Left controls */}
           <div className="sim-surface p-4 space-y-4">
@@ -891,7 +888,7 @@ export default function CGHPlayground() {
                   <button
                     key={opt}
                     onClick={() => setResolution(opt)}
-                    className={`px-3 py-2 rounded-xl text-sm border border-slate-300 text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 ${SIZE === opt ? "bg-sky-600 border-sky-600 text-white" : "bg-white"}`}
+                    className={`px-3 py-2 text-sm border border-neutral-300 text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50 ${SIZE === opt ? "bg-black border-black text-white hover:bg-black" : "bg-white"}`}
                   >{opt}×{opt}</button>
                 ))}
               </div>
@@ -938,7 +935,7 @@ export default function CGHPlayground() {
                 {["set", "add", "erase"].map(m => (
                   <button key={m}
                     onClick={() => setDrawMode(m)}
-                    className={`px-3 py-2 rounded-xl text-sm border border-slate-300 text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 ${drawMode === m ? "bg-sky-600 border-sky-600 text-white" : "bg-white"}`}
+                    className={`px-3 py-2 text-sm border border-neutral-300 text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50 ${drawMode === m ? "bg-black border-black text-white hover:bg-black" : "bg-white"}`}
                   >{m === "set" ? "Pen (set)" : m === "add" ? "Pen (add)" : "Eraser"}</button>
                 ))}
               </div>
@@ -969,7 +966,7 @@ export default function CGHPlayground() {
                      className="w-full" />
               <button
                 onClick={() => { queueRecompute(0); }}
-                className="mt-3 px-3 py-2 rounded-xl text-sm border border-slate-300 bg-white text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+                className="mt-3 px-3 py-2 text-sm border border-neutral-300 bg-white text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50"
               >Recompute now</button>
               {busy && <div className="text-xs text-neutral-500 mt-2">Recomputing…</div>}
             </div>
@@ -991,7 +988,7 @@ export default function CGHPlayground() {
               <div className="text-sm font-medium">Hologram (phase) – {SIZE}×{SIZE}</div>
               <button
                 onClick={() => { applyPreset(preset); }}
-                className="px-3 py-1.5 rounded-lg text-xs border border-slate-300 bg-white text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+                className="px-3 py-1.5 text-xs border border-neutral-300 bg-white text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50"
               >Reset preset</button>
             </div>
             <div className="relative w-full aspect-square">
@@ -999,7 +996,7 @@ export default function CGHPlayground() {
                 ref={holoCanvasRef}
                 width={SIZE}
                 height={SIZE}
-                className="w-full h-full rounded-xl border cursor-crosshair touch-none select-none"
+                className="w-full h-full border cursor-crosshair touch-none select-none"
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
@@ -1014,7 +1011,7 @@ export default function CGHPlayground() {
               <div className="text-sm font-medium">Reconstruction (far field)</div>
               <button
                 onClick={() => { queueRecompute(0); }}
-                className="px-3 py-1.5 rounded-lg text-xs border border-slate-300 bg-white text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+                className="px-3 py-1.5 text-xs border border-neutral-300 bg-white text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50"
               >Recompute</button>
             </div>
             <div className="relative w-full aspect-square">
@@ -1022,7 +1019,7 @@ export default function CGHPlayground() {
                 ref={outCanvasRef}
                 width={SIZE}
                 height={SIZE}
-                className="w-full h-full rounded-xl border bg-black"
+                className="w-full h-full border bg-black"
               />
             </div>
           </div>

@@ -1,9 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import Brand from "./library/Brand";
-import Prism from "./library/Prism";
+import SiteHeader from "./library/SiteHeader";
 import Figure from "./library/Figure";
-import "./library/library.css";
 
 const simulations = [
   { title: "FTIR Interferometer", topic: "Optics", path: "/ftir", keywords: "Michelson Fourier spectroscopy mirror" },
@@ -30,27 +28,6 @@ function Icon({ children, size = 18 }) {
       fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
       {children}
     </svg>
-  );
-}
-
-function Header({ live }) {
-  return (
-    <header className="library-header">
-      <Brand />
-      <nav aria-label="Library sections">
-        <Link to="/" aria-current={!live ? "page" : undefined}>Simulations</Link>
-        <Link to="/?live" aria-current={live ? "page" : undefined}>
-          <Icon><path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v4" /></Icon>
-          Live hardware
-        </Link>
-      </nav>
-      <a className="library-source" href="https://github.com/Magicflyingcow/PhotonicSimulations"
-        aria-label="Photonic Simulations on GitHub" title="View on GitHub">
-        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 .7a11.6 11.6 0 0 0-3.67 22.61c.58.11.79-.25.79-.56v-2.17c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.38.97.11-.75.41-1.27.74-1.56-2.57-.29-5.28-1.29-5.28-5.73 0-1.27.45-2.3 1.19-3.11-.12-.3-.51-1.48.11-3.07 0 0 .97-.31 3.19 1.19a11 11 0 0 1 5.8 0c2.22-1.5 3.19-1.19 3.19-1.19.62 1.59.23 2.77.11 3.07.74.81 1.19 1.84 1.19 3.11 0 4.45-2.71 5.43-5.29 5.72.41.36.79 1.07.79 2.15v3.2c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .7Z" />
-        </svg>
-      </a>
-    </header>
   );
 }
 
@@ -98,23 +75,22 @@ export default function IndexPage() {
   return (
     <div className="library">
       <div className="library-shell">
-        <Header live={live} />
+        <SiteHeader />
         <main>
           <div className="library-hero">
             <div>
               {live ? (
                 <>
-                  <h1>Live <em>hardware</em></h1>
+                  <h1>Live hardware</h1>
                   <p>Connect a device in Chrome or Edge over HTTPS or localhost.</p>
                 </>
               ) : (
                 <>
-                  <h1>Simulation <em>library</em></h1>
+                  <h1>Simulation library</h1>
                   <Search query={query} onChange={value => filter("q", value)} />
                 </>
               )}
             </div>
-            <Prism />
           </div>
           {!live && (
             <div className="library-toolbar">
@@ -140,14 +116,13 @@ export default function IndexPage() {
               <Link className="library-card" key={item.path} to={item.path}>
                 <div className="library-art" aria-hidden="true">
                   <Figure path={item.path} />
-                  {!live && <span>Fig. 0{simulations.indexOf(item) + 1}</span>}
                 </div>
                 <div className="library-caption">
                   <div>
                     <h2>{item.title}</h2>
                     {item.detail && <p>{item.detail}</p>}
                   </div>
-                  <Icon size={21}><path d="M5 19 19 5M6 5h13v13" /></Icon>
+                  <Icon size={21}><path d="m9 4 8 8-8 8" /></Icon>
                 </div>
               </Link>
             ))}

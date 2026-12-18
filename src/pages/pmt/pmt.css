@@ -1,6 +1,6 @@
 .pmt {
   --scope-ink: #155e55;
-  --scope-paper: #dcebe1;
+  --scope-paper: var(--plot);
   --scope-line: #386e6124;
 }
 .pmt-scope { display: flex; flex-direction: column; }
@@ -33,14 +33,14 @@
   background: var(--scope-ink);
 }
 .pmt-key div span:nth-child(2)::before, .pmt-explanation .pmt-key span:nth-child(2)::before {
-  background: var(--clay);
+  background: var(--accent);
 }
 .pmt-key div span:last-child::before {
   width: 17px;
   height: 0;
   border-radius: 0;
   background: none;
-  border-top: 2px dashed var(--clay);
+  border-top: 2px dashed var(--accent);
 }
 .pmt-graphs {
   position: relative;
@@ -86,19 +86,18 @@
 .pmt-threshold {
   inset-inline: 0;
   height: 1.5px;
-  background: repeating-linear-gradient(to right, var(--clay) 0 6px, transparent 6px 11px);
+  background: repeating-linear-gradient(to right, var(--accent) 0 6px, transparent 6px 11px);
   color: #8d3722;
 }
 .pmt-probe, .pmt-probe input { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pmt-probe input { cursor: crosshair; opacity: 0; touch-action: pan-y; }
-.pmt-probe:has(input:focus-visible) { outline: 2px solid var(--clay); }
-.pmt-probe div { position: absolute; inset-block: 0; border-left: 1px solid #493d32; pointer-events: none; }
+.pmt-probe:has(input:focus-visible) { outline: 2px solid var(--accent); }
+.pmt-probe div { position: absolute; inset-block: 0; border-left: 1px solid #555b61; pointer-events: none; }
 .pmt-probe span {
   top: 10%;
   padding: 8px 10px;
-  color: var(--cream);
+  color: var(--paper);
   background: var(--ink);
-  border-radius: 6px;
   line-height: 1.65;
 }
 .pmt-speed {
@@ -110,14 +109,13 @@
 }
 .pmt-speed span { margin-right: auto; font-weight: 550; }
 .pmt-speed button {
-  border-radius: 6px;
   border: 1px solid var(--line);
   font: .8rem var(--mono);
   padding: 7px 9px;
   color: var(--muted);
 }
-.pmt-speed button:hover { border-color: var(--clay); }
-.pmt-speed button[aria-pressed="true"] { background: var(--clay); border-color: var(--clay); color: white; }
+.pmt-speed button:hover { border-color: var(--accent); }
+.pmt-speed button[aria-pressed="true"] { background: var(--action); border-color: var(--action); color: white; }
 .pmt-controls p { margin: 0; }
 .pmt-tube {
   display: grid;
@@ -125,9 +123,7 @@
   margin-top: var(--gap);
 }
 .pmt-illustration {
-  background-color: #f5e7d4;
-  background-image: radial-gradient(#9a785733 .85px, transparent 1px);
-  background-size: 15px 15px;
+  background-color: var(--plot);
   padding: 16px 12px;
   display: grid;
   align-items: center;
@@ -136,9 +132,9 @@
 .pmt-illustration svg { width: 100%; }
 .pmt-labels { font-size: 14px; font-weight: 550; }
 .pmt-explanation { padding: 26px; align-self: center; }
-.pmt-explanation h2 { font-size: 1.65rem; }
+.pmt-explanation h2 { font-size: 1.5rem; }
 .pmt-explanation p { font-size: .91rem; color: var(--muted); margin: 13px 0 20px; line-height: 1.65; }
-.pmt-explanation .pmt-key { flex-wrap: wrap; color: #493d32; }
+.pmt-explanation .pmt-key { flex-wrap: wrap; color: #555b61; }
 @media (max-width: 1000px) {
   .pmt-screen .pmt-key { padding: 16px; }
   .pmt-screen .ftir-figure { font-size: .62rem; }
