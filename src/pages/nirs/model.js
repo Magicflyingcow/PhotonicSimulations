@@ -1,3 +1,4 @@
+import { defaultIntegration, readout, receiver } from "./receiver.js";
 import { diffuseProbe } from "./diffusion.js";
 
 // Molar extinction coefficients in cm⁻¹ M⁻¹, HbO₂ and Hb respectively.
@@ -55,13 +56,9 @@ function response(t, rise, fall) {
 }
 
 // Build the input and detector data independently of their analysis.
-function generate(effort, restingRate, noise, probe) {
+function generate(effort, restingRate, detector, probe) {
   const measure = probe?.measure ?? transmit;
-  let state = 39125;
-  function random() {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 4294967296;
-  }
+  const sample = readout(detector);
   let phase = 0;
   const load = effort / 100;
   return Array.from({ length: indexAt(duration) + 1 }, (_, i) => {
@@ -78,27 +75,30 @@ function generate(effort, restingRate, noise, probe) {
     const arterial = 2.4 * pulse;
     const oxy = tissue * saturation / 100 + .98 * arterial;
     const total = tissue + arterial;
-    const current = measure(oxy, total - oxy).map(value => {
-      // A fixed receiver floor becomes significant for weak diffuse returns.
-      // In µA, 0.01 pA RMS at the low noise setting.
-      const amplitude = probe ? Math.hypot(noise * value, noise * .000025) : noise * value;
-      return Math.max(1e-12, value + amplitude * (random() + random() + random() - 1.5));
-    });
+    const current = measure(oxy, total - oxy).map(sample);
     return { t, pulse, rate, saturation: 100 * oxy / total, current };
   });
 }
 
 // Causal analysis. Only the three measured current streams enter here.
-// Smooth over 50 ms, track a slow baseline, then detect systolic maxima in
-// total Hb. Count a peak only after the signal has fallen again.
+// Smooth total Hb over another 50 ms and track a slow baseline.
+// Count a systolic peak only after the signal has fallen again.
 export function estimate(currents, probe) {
+  const windowSize = hz / 10; // trailing 100 ms, also used for the ideal trace
   const beats = [];
   const result = [];
   const recent = [];
   let baseline, peak = null, interval = null;
   const mean = [0, 0, 0];
+  const sum = [0, 0, 0];
   currents.forEach((current, i) => {
-    const hb = unmix(current, probe);
+    // Average before the nonlinear inversion to limit bias at low light.
+    // Keep the original samples for the Current and Pulse displays.
+    const filtered = current.map((v, j) => {
+      sum[j] += v - (currents[i - windowSize]?.[j] ?? 0);
+      return sum[j] / Math.min(windowSize, i + 1);
+    });
+    const hb = unmix(filtered, probe);
     recent.push(hb.total);
     if (recent.length > 5) recent.shift();
     const smooth = recent.reduce((sum, v) => sum + v, 0) / recent.length;
@@ -126,9 +126,10 @@ export function estimate(currents, probe) {
   return { result, beats };
 }
 
-export function experiment(effort = 70, restingRate = 72, noise = .0008, separation = null) {
+export function experiment(effort = 70, restingRate = 72, integrationMs = defaultIntegration, separation = null) {
   const probe = separation === null ? null : diffuseProbe(channels, separation);
-  const samples = generate(effort, restingRate, noise, probe);
+  const detector = receiver(integrationMs, separation);
+  const samples = generate(effort, restingRate, detector, probe);
   const { result, beats } = estimate(samples.map(s => s.current), probe);
-  return { samples, result, beats, probe };
+  return { samples, result, beats, probe, detector };
 }

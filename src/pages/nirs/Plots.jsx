@@ -33,14 +33,25 @@ function ChannelPlot({ data, index, channel, mode, scale, unit }) {
   function format(v) {
     if (relative) return v.toFixed(1);
     if (!data.probe) return v.toFixed(2);
+    if (Math.abs(v) < 1) return v.toFixed(3);
     return Math.abs(v) >= 1000 ? v.toFixed(0) : v.toPrecision(4);
   }
   const value = samples[index][field][channel] * scale;
+  const dc = data.result[index].average[channel];
+  const rms = data.detector.rms(dc);
   const position = (index - start) / (end - start) * 100 + "%";
   return (
     <div className="nir-channel" style={{ "--wave": colour, "--time": position }}>
       <div className="ftir-row">
         <span><i />{nm} nm</span>
+        {mode === "Current" && (
+          <span className="nir-noise">
+            {rms > 0 ? <>
+              <span>{(rms * 1e6).toPrecision(3)} pA RMS</span>
+              DC SNR {Math.round(20 * Math.log10(dc / rms))} dB
+            </> : "Noise off"}
+          </span>
+        )}
         <span className="nir-value">{data.probe && !relative ? format(value) : value.toFixed(relative ? 2 : 3)} {unit}</span>
       </div>
       <div className="nir-plot">
@@ -113,7 +124,7 @@ export function Trend({ data, index, metric, seek }) {
   const { t, rate, saturation } = data.samples[index];
   const { interval, oxy, deoxy } = data.result[index];
   const value = data.result[index][metric];
-  const high = heart ? 145 : 85, low = heart ? 40 : 35;
+  const high = heart ? 145 : 85, low = heart ? 40 : 30;
   const colour = heart ? "#bd2441" : "#006f79";
   const name = heart ? "Heart rate" : "Tissue oxygenation";
   const position = 100 * t / duration + "%";
