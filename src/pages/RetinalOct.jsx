@@ -1,18 +1,15 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import SiteHeader from "./library/SiteHeader";
 import { Icon } from "./ftir/InstrumentHeader";
+import Volume from "./oct/Volume";
 import OpticalPath from "./oct/OpticalPath";
 import { BScan, Signals } from "./oct/Displays";
 import {
-  acquire, advance, bandwidth, centre, changeSensor, columns, depthLimit, maxPixels,
-  minPixels, resolutionUm, sensor, slowdown, spectralPitch,
+  advance, centre, changeSensor, columns, depthLimit, lineAt, maxPixels, minPixels, newScan,
+  playbackSeconds, reprocess, resolutionUm, sensor, spectralPitch, volumeSlices,
 } from "./oct/model";
 import "./oct/oct.css";
-
-function newScan(rate, camera = sensor()) {
-  return { camera, lines: [acquire(0, rate, camera)], position: 1 };
-}
 
 function PixelControl({ size, onChange }) {
   const [draft, setDraft] = useState(null);
@@ -60,43 +57,85 @@ export default function RetinalOct() {
   const [running, setRunning] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const dialog = useRef(null);
   const [enlarged, setEnlarged] = useState(false);
-  const currentRate = useRef(rate);
-  useEffect(() => { currentRate.current = rate; }, [rate]);
+  const [heat, setHeat] = useState(null);
+  const [speeds, setSpeeds] = useState({ 1: 1, [volumeSlices]: 16 });
+  const [pending, setPending] = useState(null);
+  const [percent, setPercent] = useState(0);
+  const volume = scan.slices > 1;
+  const speed = speeds[scan.slices];
+  const clock = useRef({ rate, speed });
+  useEffect(() => { clock.current = { rate, speed }; }, [rate, speed]);
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
-  const selected = probe ?? count - 1;
-  const complete = count === columns;
-  const line = scan.lines[selected];
+  const index = probe ?? count - 1;
+  const slice = Math.floor(index / columns);
+  const offset = slice * columns;
+  const selected = index - offset;
+  const total = columns * scan.slices;
+  const complete = count === total;
+  const line = useMemo(() => lineAt(scan, index), [scan, index]);
+  const camera = pending ?? scan.camera;
 
   useEffect(() => {
-    if (!running) return;
+    if (!running || pending) return;
     let frame, last = performance.now();
     function tick(now) {
       const elapsed = Math.max(0, Math.min(now - last, 100));
       last = now;
-      const n = advance(scan, elapsed, currentRate.current);
+      const n = advance(scan, elapsed, clock.current.rate, clock.current.speed);
       setCount(n);
-      if (n === columns) setRunning(false);
+      if (n === total) setRunning(false);
       else frame = requestAnimationFrame(tick);
     }
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [running, scan]);
+  }, [running, scan, total, pending]);
 
-  function reset(run) {
-    setScan(newScan(rate, scan.camera));
+  // Rebuild large stacks in cancellable batches. Keep the last consistent
+  // volume visible until all of its slices use the new optics.
+  useEffect(() => {
+    if (!pending) return;
+    const target = { ...scan, lines: [], camera: pending };
+    let frame;
+    function batch() {
+      const start = performance.now();
+      do {
+        reprocess(scan, target, target.lines.length + 8);
+      } while (target.lines.length < scan.lines.length && performance.now() - start < 12);
+      if (target.lines.length === scan.lines.length) {
+        setScan(target);
+        setPending(null);
+      } else {
+        setPercent(Math.floor(target.lines.length / scan.lines.length * 100));
+        frame = requestAnimationFrame(batch);
+      }
+    }
+    frame = requestAnimationFrame(batch);
+    return () => cancelAnimationFrame(frame);
+  }, [scan, pending]);
+
+  function reset(run, slices = scan.slices) {
+    setPending(null);
+    setScan(newScan(rate, camera, slices));
     setCount(1);
+    setPixel(null);
     setProbe(null);
     setRunning(run);
   }
-  function selectPixels(size) {
-    if (size === scan.camera.size) return;
+  function configure(size, bandwidth) {
     setPixel(null);
-    setScan(changeSensor(scan, size));
+    if (size === scan.camera.size && bandwidth === scan.camera.bandwidth) {
+      setPending(null);
+    } else if (volume) {
+      setPercent(0);
+      setPending(sensor(size, bandwidth));
+    } else {
+      setScan(changeSensor(scan, size, bandwidth));
+    }
   }
-  function inspect(column) {
+  function inspect(i) {
     setRunning(false);
-    setProbe(column);
+    setProbe(Math.min(count - 1, i));
   }
   function toggle() {
     if (complete) return reset(true);
@@ -109,8 +148,12 @@ export default function RetinalOct() {
     scan.position = count + 1;
     setCount(advance(scan, 0, rate));
   }
+  function showOptics() {
+    setEnlarged(true);
+    dialog.current.showModal();
+  }
 
-  const optics = { fraction: selected / (columns - 1), raw: line.raw, running, pixel };
+  const optics = { fraction: selected / (columns - 1), raw: line.raw, running: running && !pending, pixel };
   return (
     <div className="library ftir oct">
       <div className="library-shell">
@@ -121,38 +164,70 @@ export default function RetinalOct() {
           <div className="ftir-heading ftir-row">
             <h1>Spectral-domain OCT</h1>
             <div className="ftir-actions">
-              <span role="status" className="ftir-status" data-live={running}>
-                {running ? "Scanning" : probe !== null ? "Inspecting" : complete ? "Complete" : "Paused"}
+              <span role="status" className="ftir-status" data-live={running && !pending}>
+                {pending ? "Updating" : running ? "Scanning" : probe !== null ? "Inspecting" : complete ? "Complete" : "Paused"}
               </span>
-              <button className="ftir-play" onClick={toggle}>
+              <button className="ftir-play" disabled={!!pending} onClick={toggle}>
                 <Icon><path d={running ? "M8 5v14M16 5v14" : "m6 4 13 8-13 8z"} strokeWidth="2.5" /></Icon>
                 {running ? "Pause" : complete ? "Rescan" : "Run"}
               </button>
-              <button disabled={complete} onClick={step} title="Acquire one A-scan">Step</button>
+              <button disabled={complete || !!pending} onClick={step} title="Acquire one A-scan">Step</button>
               <button onClick={() => reset(false)}><Icon><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" /></Icon>Reset</button>
             </div>
           </div>
-          <div className="oct-grid">
+          <div className="oct-options">
+            <div className="oct-switch" role="group" aria-label="Scan mode">
+              {[1, volumeSlices].map(n => (
+                <button key={n} aria-pressed={scan.slices === n}
+                  onClick={() => {
+                    if (scan.slices !== n) reset(!window.matchMedia("(prefers-reduced-motion: reduce)").matches, n);
+                  }}>
+                  {n === 1 ? "2D B-scan" : "3D volume"}
+                </button>
+              ))}
+            </div>
+            <label>SLD bandwidth
+              <select value={camera.bandwidth} onChange={e => configure(camera.size, Number(e.target.value))}>
+                {[10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(n => <option key={n} value={n}>{n} nm</option>)}
+              </select>
+            </label>
+            <label>Playback
+              <select value={speed} onChange={e => setSpeeds({ ...speeds, [scan.slices]: Number(e.target.value) })}>
+                {[.25, .5, 1, 2, 4, 8, 16, 32].map(n => <option key={n} value={n}>{n}×</option>)}
+              </select>
+            </label>
+          </div>
+          {pending && <div className="oct-update">Rebuilding volume · {percent}%</div>}
+          {volume && <progress className="oct-total" max={total} value={count} aria-label="Volume acquired" />}
+          <div className="oct-grid" data-volume={volume} aria-busy={!!pending}>
             <section className="ftir-panel oct-bench">
-              <div className="oct-heading ftir-row">
-                <h2>Optical path</h2>
-                <div className="oct-key">
-                  <span>Sample</span><span>Reference</span>
-                  <button aria-label="Enlarge optical path" title="Enlarge optical path" onClick={() => { setEnlarged(true); dialog.current.showModal(); }}>
-                    <Icon><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></Icon>
-                  </button>
-                </div>
-              </div>
-              <div className="oct-diagram"><OpticalPath {...optics} /></div>
+              {volume ? (
+                <Volume scan={scan} count={count} slice={slice} heat={heat ?? volume} showOptics={showOptics}
+                  selectSlice={i => inspect(i * columns + selected)} />
+              ) : (
+                <>
+                  <div className="oct-heading ftir-row">
+                    <h2>Optical path</h2>
+                    <div className="oct-key">
+                      <span>Sample</span><span>Reference</span>
+                      <button aria-label="Enlarge optical path" title="Enlarge optical path" onClick={showOptics}>
+                        <Icon><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></Icon>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="oct-diagram"><OpticalPath {...optics} /></div>
+                </>
+              )}
               <dl className="ftir-metrics">
                 <div><dt>SLD centre</dt><dd>{centre} <span>nm</span></dd></div>
-                <div><dt>Bandwidth</dt><dd>{bandwidth} <span>nm</span></dd></div>
-                <div><dt>Axial resolution</dt><dd>{resolutionUm.toFixed(1)} <span>µm</span></dd></div>
+                <div><dt>SLD FWHM</dt><dd>{camera.bandwidth} <span>nm</span></dd></div>
+                <div><dt>Axial resolution</dt><dd>{resolutionUm(camera.bandwidth).toFixed(1)} <span>µm</span></dd></div>
               </dl>
-              <PixelControl size={scan.camera.size} onChange={selectPixels} />
+              <PixelControl size={camera.size} onChange={size => configure(size, camera.bandwidth)} />
             </section>
             <section className="ftir-panel oct-retina">
-              <BScan scan={scan} count={count} selected={selected} inspect={inspect} />
+              <BScan scan={scan} count={Math.min(columns, count - offset)} selected={selected} offset={offset}
+                heat={heat ?? volume} setHeat={setHeat} inspect={column => inspect(offset + column)} />
               <div className="oct-speed">
                 <label className="ftir-range" style={{ "--progress": (rate - 10) / 1.1 + "%" }}>
                   Scan speed <span className="ftir-value">{rate} kHz</span>
@@ -160,8 +235,8 @@ export default function RetinalOct() {
                     aria-valuetext={rate + " thousand A-scans per second"} onChange={e => setRate(e.target.valueAsNumber)} />
                 </label>
                 <div className="ftir-row">
-                  <span>{(columns / rate).toFixed(2)} ms per B-scan</span>
-                  <span>{(columns / rate * slowdown / 1000).toFixed(2)} s playback</span>
+                  <span>{(total / rate).toFixed(2)} ms per {volume ? "volume" : "B-scan"}</span>
+                  <span>{playbackSeconds(rate, speed, scan.slices).toFixed(2)} s playback</span>
                 </div>
               </div>
             </section>
@@ -172,8 +247,10 @@ export default function RetinalOct() {
             <p>In spectral-domain optical coherence tomography (OCT), a superluminescent diode (SLD) illuminates both arms of an interferometer. The reference mirror stays fixed as the scan mirror steers the beam across 6 mm of synthetic retina. The two reflections interfere at the fibre coupler.</p>
             <p>A grating spreads 770–930 nm across a fixed sensor length. Fewer pixels make each pixel wider, averaging more of the spectrum and reducing the depth range. Colours and moving dashes illustrate wavelength and travel direction. Hover over the spectrum to locate a pixel on the sensor.</p>
             <p>Subtracting the reference spectrum, resampling in wavenumber and taking a Fourier transform gives one depth profile (A-scan). Each new column extends the B-scan. Select an acquired column to pause and inspect it.</p>
+            <p>3D mode stacks {volumeSlices} parallel B-scans, 0.25 mm apart. Drag to rotate, then move the slice slider to cut away the front of the volume. The orange outline marks the section shown in the B-scan. Switching modes starts a fresh acquisition.</p>
+            <p>SLD bandwidth is the full width at half maximum (FWHM). Wider spectra give finer ideal axial resolution. The spectrometer clips the tails of very broad spectra. Changing bandwidth simulates the same tissue again at the original line rates.</p>
             <p>Changing the pixel count reprocesses the same exposures. The shaded area falls beyond the nominal depth limit. Deeper reflections can appear at shallower depths through aliasing. The sensor diagram groups pixels for visibility.</p>
-            <p>Faster acquisition shortens each exposure and increases relative shot noise. Speed changes affect new columns only. Playback is slowed by a factor of {slowdown.toLocaleString("en-GB")}. Times assume a full scan at the selected rate, with no flyback time.</p>
+            <p>Faster acquisition shortens each exposure and increases relative shot noise. Scan speed changes affect new columns only. At 1× playback, one simulated millisecond takes one second. Playback changes only the viewing speed. Times assume a full scan at the selected rate, with no flyback time.</p>
             <p>The model assumes weak backscatter, a Gaussian source and a tissue index of 1.38. The axial resolution is the ideal estimate, 0.44 λ₀² / (n Δλ). Depth is displayed from the matched reference position with exaggerated vertical scale. The image spans −80 to −45 dB.</p>
             <p><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5119590/">850 nm retinal phantom study</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5480497/">OCT resolution</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2968754/">Spectral processing</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3519436/">Pixel width and depth range</a></p>
           </details>

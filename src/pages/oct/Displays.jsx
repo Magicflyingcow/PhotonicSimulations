@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { columns, depthLimit, depthStep, lateralMm, maxNm, minNm, rows, spectralPitch, wavelength } from "./model";
 
-function palette(heat) {
+export function palette(heat) {
   const stops = heat
     ? [[3, 8, 21], [37, 53, 119], [0, 151, 172], [236, 204, 74], [255, 246, 219]]
     : [[4, 9, 14], [252, 254, 255]];
@@ -22,22 +22,21 @@ function DepthMask({ size, vertical = false }) {
   );
 }
 
-export function BScan({ scan, count, selected, inspect }) {
+export function BScan({ scan, count, selected, inspect, offset, heat, setHeat }) {
   const canvas = useRef(null);
   const painted = useRef({});
-  const [heat, setHeat] = useState(false);
   useEffect(() => {
     const ctx = canvas.current.getContext("2d");
-    if (painted.current.scan !== scan || painted.current.heat !== heat) {
+    if (painted.current.scan !== scan || painted.current.heat !== heat || painted.current.offset !== offset) {
       ctx.clearRect(0, 0, columns, rows);
-      painted.current = { scan, heat, colours: palette(heat), end: 0 };
+      painted.current = { scan, offset, heat, colours: palette(heat), end: 0 };
     }
     const { end, colours } = painted.current;
     if (count <= end) return;
     // Write every acquired column, even when a frame spans several A-scans.
     const image = ctx.createImageData(count - end, rows);
     for (let x = end; x < count; x++) {
-      const { depth } = scan.lines[x];
+      const { depth } = scan.lines[offset + x];
       for (let y = 0; y < depth.length; y++) {
         const value = Math.round((depth[y] + 80) / 35 * 255);
         const rgb = colours[Math.max(0, Math.min(255, value))];
@@ -50,7 +49,7 @@ export function BScan({ scan, count, selected, inspect }) {
     }
     ctx.putImageData(image, end, 0);
     painted.current.end = count;
-  }, [scan, count, heat]);
+  }, [scan, count, heat, offset]);
 
   function pick(event) {
     const bounds = event.currentTarget.getBoundingClientRect();
