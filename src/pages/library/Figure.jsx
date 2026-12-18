@@ -1,4 +1,5 @@
 import React from "react";
+import { Eye } from "../oct/OpticalPath";
 import Interferometer from "../ftir/Optics";
 
 // Decorative plates share a 360 × 180 coordinate system.
@@ -168,7 +169,23 @@ function Rangefinder() {
   );
 }
 
+function RetinalScan() {
+  return (
+    <g>
+      <g transform="translate(-247 -63)">
+        <Eye />
+      </g>
+      <path d="M15 90H193L319 70V110L193 90Z" fill="#c32f24" opacity=".16"/>
+      <path d="M15 90H319M193 90L319 70M193 90L319 110" stroke="#bf3325" fill="none" strokeWidth="1.5"/>
+      <path d="M15 87l108-4 70 7-70 7-108-4Z" fill="#d93a20" opacity=".25"/>
+      <path d="M123 45Q101 90 123 135Q145 90 123 45" stroke="#43738d" fill="#87c0d4" fillOpacity=".55"/>
+      <circle cx="319" cy="90" r="4" fill="#ffdf9a" stroke="#cf3613" />
+    </g>
+  );
+}
+
 const plates = {
+  "/oct": RetinalScan,
   "/ftir": Interferometer,
   "/pmt": Oscilloscope,
   "/medical-imaging": Scanner,
